@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Monito Monita</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAFB;
+    --surface: #FFFFFF;
+    --ink: #14161B;
+    --muted: #6A7080;
+    --line: #E4E6EB;
+    --off: #C5C9D3;
+    --accent: #D6283F;
+    --accent-ink: #FFFFFF;
+    --on: #1EA672;
+    --err: #C62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0F1115;
+      --surface: #171A20;
+      --ink: #F2F3F5;
+      --muted: #9AA1B0;
+      --line: #262A33;
+      --off: #3A404C;
+      --accent: #F0475D;
+      --on: #38C58B;
+      --err: #FF7B7B;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  [hidden] { display: none !important; }
+
+  /* landing (merged from the old home page) */
+  .hero { padding: 40px 0 20px; }
+  .lh1 { font-size: clamp(44px, 14vw, 60px); line-height: 1; letter-spacing: -0.045em; font-weight: 700; margin: 18px 0 16px; }
+  .lh1 em { font-style: normal; color: var(--accent); }
+  .lsteps { list-style: none; margin: 28px 0 0; padding: 0; counter-reset: s; }
+  .lsteps li { position: relative; display: block; padding: 16px 0 16px 48px; border-bottom: 1px solid var(--line); counter-increment: s; }
+  .lsteps li:first-child { border-top: 1px solid var(--line); }
+  .lsteps li::before { content: counter(s); position: absolute; left: 0; top: 16px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .lsteps b { display: block; font-weight: 600; }
+  .lsteps span { color: var(--muted); font-size: 14px; }
+  .cta { display: grid; gap: 10px; margin-top: 24px; }
+  .have { margin: 6px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+  .have button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+  .wrap { max-width: 440px; margin: 0 auto; padding: 16px 20px 56px; min-height: 100vh; }
+  header { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+  .brand { font-weight: 700; letter-spacing: -0.01em; }
+  .who { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; }
+  .who strong { color: var(--ink); font-weight: 600; }
+
+  h1 { font-size: 32px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 700; margin: 36px 0 8px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .link { background: none; border: 0; padding: 4px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+
+  /* auth */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--line); border-radius: 12px; padding: 4px; margin: 28px 0 20px; }
+  .seg button { border: 0; background: transparent; padding: 10px; border-radius: 9px; font-weight: 500; color: var(--muted); }
+  .seg button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  .field { margin-bottom: 16px; }
+  label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  input, select {
+    width: 100%; height: 52px; padding: 0 14px;
+    font: inherit; font-size: 17px; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  }
+  input#pin { letter-spacing: 0.4em; }
+  select { appearance: none; -webkit-appearance: none; }
+  .err { color: var(--err); font-size: 14px; min-height: 22px; margin: -4px 0 8px; }
+  .primary {
+    width: 100%; height: 52px; border: 0; border-radius: 12px;
+    background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 16px;
+  }
+  .primary:disabled { opacity: .55; cursor: default; }
+
+  /* countdown */
+  .cd-box { padding: 36px 0 28px; }
+  .cd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0 12px; }
+  .cd div { text-align: left; }
+  .cd b {
+    display: block; font-size: clamp(40px, 14.5vw, 62px); line-height: 1;
+    font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+  }
+  .cd span { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* drawn */
+  .drawn-box { padding: 28px 0 24px; }
+  .drawn-box h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .reveal {
+    width: 100%; min-height: 150px; padding: 24px; text-align: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  }
+  .reveal .tap { font-weight: 600; font-size: 18px; }
+  .reveal .name { font-size: clamp(34px, 11vw, 48px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; word-break: break-word; color: var(--accent); }
+  .reveal.shown { animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(.96); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+  .verify { margin-top: 14px; }
+  .wishes { width: 100%; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
+  .wishes span { display: block; }
+  .wishes .wl-title { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .wishes .wl-item { font-size: 17px; font-weight: 500; padding: 3px 0; word-break: break-word; }
+
+  /* people */
+  .stats { display: flex; gap: 20px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 15px; }
+  .stats b { font-weight: 700; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--off); margin-right: 8px; flex: none; }
+  .dot.on { background: var(--on); box-shadow: 0 0 0 3px color-mix(in srgb, var(--on) 22%, transparent); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  li .g { margin-left: 8px; font-size: 13px; color: var(--muted); }
+  li .you { margin-left: 8px; font-size: 13px; color: var(--muted); }
+  li .state { margin-left: auto; font-size: 13px; color: var(--muted); }
+  #net { margin-top: 18px; }
+
+  /* app layout */
+  .wrap { padding-bottom: 110px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
+  .greet { margin: 12px 0 16px; font-size: 26px; letter-spacing: -0.02em; }
+  .greet b { font-weight: 700; }
+  .cd-box { padding: 20px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+  .drawn-box { padding: 0 0 14px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; border: 0; }
+  .stats > span { display: flex; align-items: center; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+  .stats b { margin-right: 4px; font-size: 20px; }
+  .vtitle { font-size: 22px; letter-spacing: -0.02em; margin: 12px 0 10px; }
+  #people li { padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar .tabs { max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; }
+  .tabbar button { background: none; border: 0; padding: 10px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .tabbar button[aria-selected="true"] { color: var(--accent); }
+  .tabbar svg { width: 24px; height: 24px; }
+  /* five tab menu */
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); padding-left: max(0px, calc((100vw - 440px) / 2)); padding-right: max(0px, calc((100vw - 440px) / 2)); }
+  .tabbar .tabs, .tabbar .tabs2 { display: contents; }
+  .tabbar button { font-size: 11px; }
+  .tabbar svg { width: 22px; height: 22px; }
+  .vhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .smallbtn { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 14px; padding: 9px 14px; border-radius: 999px; }
+  .locked .tap { font-size: 20px; }
+
+  /* modals */
+  .sheet { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-card { width: 100%; max-width: 440px; max-height: 92vh; overflow: auto; background: var(--surface); border-radius: 20px 20px 0 0; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); }
+  .lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.88); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+
+  /* album */
+  .album { columns: 2; column-gap: 12px; margin-top: 10px; }
+  .acard { display: block; width: 100%; margin: 0 0 12px; padding: 8px; background: #fff; border: 0; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.18); break-inside: avoid; transform: rotate(var(--r, 0deg)); transition: transform .2s; }
+  .acard img { display: block; width: 100%; height: auto; border-radius: 2px; background: #eee; }
+  .acard:active { transform: rotate(0deg) scale(1.03); }
+
+  /* sticky wall (3D) */
+  .c-yellow { background: #FFE98A; }
+  .c-pink { background: #FFB8D0; }
+  .c-blue { background: #AEDBFF; }
+  .c-green { background: #B9F0B0; }
+  .c-orange { background: #FFCB9A; }
+  .stage { perspective: 900px; perspective-origin: 50% 25%; margin-top: 12px; padding-bottom: 12px; }
+  .board {
+    position: relative; width: 100%; height: 520px; border-radius: 14px; border: 8px solid #8A5A2B;
+    background-color: #C89B63;
+    background-image: radial-gradient(rgba(0,0,0,.14) 1px, transparent 1.5px), radial-gradient(rgba(255,255,255,.14) 1px, transparent 1.5px);
+    background-size: 9px 9px, 13px 13px; background-position: 0 0, 4px 6px;
+    transform-style: preserve-3d; transform-origin: 50% 100%;
+    transform: rotateX(16deg) rotateY(var(--ry, 0deg)); transition: transform .15s ease-out;
+    box-shadow: 0 30px 40px -20px rgba(0,0,0,.55);
+  }
+  .sticky {
+    position: absolute; left: calc(var(--x, 0) * (100% - 118px)); top: calc(var(--y, 0) * (100% - 118px));
+    width: 118px; height: 118px; padding: 16px 10px 8px; color: #2A2A2A;
+    display: flex; flex-direction: column; gap: 4px; overflow: hidden; cursor: pointer;
+    font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", "Marker Felt", cursive;
+    transform-style: preserve-3d; transform: translateZ(8px) rotate(var(--r, 0deg));
+    box-shadow: 2px 6px 10px rgba(0,0,0,.3); transition: transform .18s, box-shadow .18s; user-select: none; -webkit-user-select: none;
+  }
+  .sticky::before { content: ""; position: absolute; top: 5px; left: 50%; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #FF6B6B, #B30000); box-shadow: 1px 2px 3px rgba(0,0,0,.4); transform: translateX(-50%); }
+  .sticky::after { content: ""; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; background: linear-gradient(135deg, transparent 50%, rgba(0,0,0,.14) 50%); }
+  .sticky:hover { transform: translateZ(26px) rotate(0deg) scale(1.04); box-shadow: 6px 14px 18px rgba(0,0,0,.35); }
+  .sticky.mine { cursor: grab; touch-action: none; }
+  .sticky.lift { cursor: grabbing; transform: translateZ(70px) rotate(0deg) scale(1.1); box-shadow: 10px 24px 28px rgba(0,0,0,.4); transition: box-shadow .18s; }
+  .st-text { font-size: 13px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; word-break: break-word; }
+  .sticky.has-img .st-text { -webkit-line-clamp: 2; }
+  .sticky img { flex: 1; min-height: 0; width: 100%; object-fit: contain; pointer-events: none; }
+  .st-by { font-size: 10px; opacity: .6; margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sticky.big { position: relative; left: auto; top: auto; width: 100%; height: auto; min-height: 200px; padding: 22px 16px 14px; margin-bottom: 14px; transform: none; cursor: default; }
+  .sticky.big:hover { transform: none; box-shadow: 2px 6px 10px rgba(0,0,0,.3); }
+  .sticky.big .st-text { font-size: 19px; display: block; -webkit-line-clamp: unset; }
+  .sticky.big img { flex: none; max-height: 220px; }
+  .sticky.big .st-by { font-size: 12px; }
+
+  /* note composer */
+  .paper { margin: 14px 0 12px; padding: 14px; border-radius: 6px; box-shadow: 2px 6px 10px rgba(0,0,0,.2); color: #2A2A2A; }
+  .paper textarea { width: 100%; height: 76px; padding: 4px; resize: none; border: 0; background: transparent; color: #2A2A2A; font: inherit; font-size: 17px; font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", "Marker Felt", cursive; }
+  .paper textarea::placeholder { color: rgba(0,0,0,.45); }
+  .paper textarea:focus-visible { outline: none; }
+  .paper canvas { display: block; width: 100%; aspect-ratio: 3 / 2; margin-top: 6px; border: 2px dashed rgba(0,0,0,.25); border-radius: 6px; background: rgba(255,255,255,.35); touch-action: none; cursor: crosshair; }
+  .tools { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .colors { display: flex; gap: 10px; }
+  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
+  .swatch[aria-pressed="true"] { border-color: var(--ink); }
+  /* ===== TEST PANEL CSS START ===== */
+  .test { margin-top: 28px; padding: 14px; border: 1px dashed var(--err); border-radius: 12px; font-size: 14px; }
+  .test summary { cursor: pointer; font-weight: 600; color: var(--err); }
+  .test .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .test button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .test pre { white-space: pre-wrap; margin: 12px 0 0; font: inherit; font-size: 13px; color: var(--muted); }
+  /* ===== TEST PANEL CSS END ===== */
+
+  @media (prefers-reduced-motion: reduce) { .reveal.shown { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="brand">Monito Monita</span>
+    <button class="link" id="backHome" type="button" hidden>&larr; Back to home</button>
+    <div class="who" id="who" hidden>
+      <span class="avatar" id="whoName"></span>
+      <button class="link" id="logout" type="button">Log out</button>
+    </div>
+  </header>
+
+  <!-- Landing -->
+  <main id="landing" class="hero" hidden>
+    <section>
+      <h1 class="lh1">Monito <em>Monita</em></h1>
+      <ol class="lsteps">
+        <li><b>Join in</b><span>Make an account and write 3 things you'd love to get.</span></li>
+        <li><b>Wait for the big day</b><span>Everyone is matched at the same time, so it's fair and a surprise.</span></li>
+        <li><b>Find out who you got</b><span>Log in, tap the card, and see who you're gifting and what they wish for.</span></li>
+      </ol>
+      <div class="cta">
+        <button class="primary" id="goSignup" type="button">Sign up and join</button>
+        <p class="have">Already have an account? <button id="goLogin" type="button">Log in</button></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Log in / Sign up -->
+  <main id="auth" hidden>
+    <h1>Join the draw</h1>
+    <p class="muted">Sign up with a username and a 4-digit PIN. Names are drawn on <span id="authDate">the draw date</span>.</p>
+
+    <div class="seg" role="tablist">
+      <button id="tabLogin" role="tab" aria-selected="true" type="button">Log in</button>
+      <button id="tabSignup" role="tab" aria-selected="false" type="button">Sign up</button>
+    </div>
+
+    <div class="field">
+      <label for="user">Username</label>
+      <input id="user" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="pin">4-digit PIN</label>
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password">
+    </div>
+    <div class="field" id="genderField" hidden>
+      <label for="gender">Gender</label>
+      <select id="gender">
+        <option value="">Choose one</option>
+        <option>Male</option>
+        <option>Female</option>
+        <option>Other</option>
+      </select>
+    </div>
+    <div class="field" id="wishField" hidden>
+      <label for="wish1">Your wish list (3 items)</label>
+      <input id="wish1" maxlength="80" placeholder="Wish 1" autocomplete="off" style="margin-bottom:8px">
+      <input id="wish2" maxlength="80" placeholder="Wish 2" autocomplete="off" style="margin-bottom:8px">
+      <input id="wish3" maxlength="80" placeholder="Wish 3" autocomplete="off">
+    </div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="primary" id="go" type="button">Log in</button>
+  </main>
+
+  <!-- Home -->
+  <main id="home" hidden>
+    <p class="greet">Hi, <b id="greetName"></b></p>
+    <div class="view" id="viewHome" data-tab="home">
+    <section class="cd-box" id="cdBox">
+      <p class="muted" id="cdLabel">Draw starts in</p>
+      <div class="cd" aria-live="off">
+        <div><b id="cdD">0</b><span>days</span></div>
+        <div><b id="cdH">00</b><span>hours</span></div>
+        <div><b id="cdM">00</b><span>minutes</span></div>
+        <div><b id="cdS">00</b><span>seconds</span></div>
+      </div>
+      <p class="muted small" id="drawWhen"></p>
+    </section>
+
+    </div>
+    <div class="view" data-tab="draw" hidden>
+      <h2 class="vtitle">Draw</h2>
+      <section class="drawn-box" id="drawWait">
+        <div class="reveal locked">
+          <span class="tap">Not drawn yet</span>
+          <span class="muted small">Who you got shows up here on <b id="drawWaitDate"></b>.</span>
+        </div>
+      </section>
+    <section class="drawn-box" id="drawnBox" hidden>
+      <h2>The draw is done</h2>
+      <button class="reveal" id="reveal" type="button">
+        <span class="tap" id="revealTap">Tap to see who you got</span>
+        <span class="name" id="revealName" hidden></span>
+        <span class="wishes" id="revealWishes" hidden></span>
+        <span class="muted small" id="revealHide" hidden>Tap to hide</span>
+      </button>
+      <p class="muted small verify" id="verify"></p>
+    </section>
+
+    <section class="drawn-box" id="cancelBox" hidden>
+      <h2>No draw this time</h2>
+      <p class="muted">Not enough people joined. At least 2 are needed.</p>
+    </section>
+
+    </div>
+    <div class="view" data-tab="home">
+    <div class="stats">
+      <span><b id="nJoined">0</b> joined</span>
+      <span><span class="dot on"></span><b id="nOnline">0</b> online now</span>
+    </div>
+    </div>
+    <div class="view" id="viewPeople" data-tab="people" hidden>
+      <h2 class="vtitle">Who's in</h2>
+      <ul id="people"></ul>
+    </div>
+    <!-- Album -->
+    <div class="view" data-tab="album" hidden>
+      <div class="vhead">
+        <h2 class="vtitle">Album</h2>
+        <button class="link" id="albumShuffle" type="button">Shuffle</button>
+      </div>
+      <p class="muted small" id="albumMsg"></p>
+      <div class="album" id="album"></div>
+    </div>
+
+    <!-- Interact: sticky wall -->
+    <div class="view" data-tab="interact" hidden>
+      <div class="vhead">
+        <h2 class="vtitle">Sticky wall</h2>
+        <button class="smallbtn" id="noteNew" type="button">+ New note</button>
+      </div>
+      <p class="muted small" id="noteMsg">Tap a note to read it. Drag your own notes anywhere on the wall.</p>
+      <div class="stage" id="stage">
+        <div class="board" id="board"></div>
+      </div>
+    </div>
+
+    <div class="lightbox" id="lightbox" hidden><img id="lightImg" alt=""></div>
+
+    <div class="sheet" id="composer" hidden>
+      <div class="sheet-card">
+        <div class="vhead">
+          <b>New sticky note</b>
+          <button class="link" id="noteCancel" type="button">Close</button>
+        </div>
+        <div class="paper c-yellow" id="paper">
+          <textarea id="noteText" maxlength="140" placeholder="Write something..."></textarea>
+          <canvas id="noteCanvas" width="240" height="160" aria-label="Draw here"></canvas>
+        </div>
+        <div class="tools">
+          <div class="colors" id="noteColors">
+            <button type="button" class="swatch c-yellow" data-c="yellow" aria-label="Yellow" aria-pressed="true"></button>
+            <button type="button" class="swatch c-pink" data-c="pink" aria-label="Pink" aria-pressed="false"></button>
+            <button type="button" class="swatch c-blue" data-c="blue" aria-label="Blue" aria-pressed="false"></button>
+            <button type="button" class="swatch c-green" data-c="green" aria-label="Green" aria-pressed="false"></button>
+            <button type="button" class="swatch c-orange" data-c="orange" aria-label="Orange" aria-pressed="false"></button>
+          </div>
+          <button class="link" id="noteClear" type="button">Clear drawing</button>
+        </div>
+        <p class="err" id="noteErr" role="alert"></p>
+        <button class="primary" id="notePost" type="button">Stick it on the wall</button>
+      </div>
+    </div>
+
+    <div class="sheet" id="noteView" hidden>
+      <div class="sheet-card">
+        <div id="viewNote"></div>
+        <button class="primary" id="noteDelete" type="button" hidden>Remove my note</button>
+        <p style="text-align:center;margin-top:8px"><button class="link" id="noteViewClose" type="button">Close</button></p>
+      </div>
+    </div>
+    <p class="muted small" id="net"></p>
+
+    <!-- ===== TEST PANEL START (temporary: delete up to TEST PANEL END when done) ===== -->
+    <details class="test" id="testPanel" hidden>
+      <summary>Test tools (temporary)</summary>
+      <div class="row">
+        <button type="button" data-test="test_fakeusers" data-arg="3">Add 3 fake users</button>
+        <button type="button" data-test="test_settime" data-arg="1">Draw in 1 min</button>
+        <button type="button" data-test="test_settime" data-arg="0">Draw now</button>
+        <button type="button" data-test="test_pairs">Show all pairs</button>
+        <button type="button" data-test="test_reset">Reset draw</button>
+        <button type="button" data-test="test_clearfakes">Remove fake users</button>
+      </div>
+      <pre id="testOut"></pre>
+    </details>
+    <!-- ===== TEST PANEL END ===== -->
+    <nav class="tabbar" aria-label="Main">
+      <div class="tabs">
+        <button id="tabHome" type="button" data-tab="home" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+          <span>Home</span>
+        </button>
+        <button id="tabPeople" type="button" data-tab="people" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.3c2.2.6 3.5 2.6 3.5 5.7"/></svg>
+          <span id="tabPeopleLabel">People</span>
+        </button>
+      </div>
+      <div class="tabs2">
+        <button type="button" data-tab="draw" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v8a1 1 0 001 1h12a1 1 0 001-1v-8"/><path d="M7.5 8a2.5 2.5 0 010-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 010 5"/></svg>
+          <span>Draw</span>
+        </button>
+        <button type="button" data-tab="album" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg>
+          <span>Album</span>
+        </button>
+        <button type="button" data-tab="interact" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 011 1v9l-6 6H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M14 20v-5a1 1 0 011-1h5"/></svg>
+          <span>Interact</span>
+        </button>
+      </div>
+    </nav>
+  </main>
+</div>
+
+<script>
+(function () {
+  // Paste your Apps Script web app URL (ends with /exec) between the quotes:
+  var API_URL = 'https://script.google.com/macros/s/AKfycbzJsF81Q1tzh0ryWh0kcoNZMsTXn9rbL4vxcGpdiQL2UZul9Z2pJMzFmRtpV3woMY37/exec';
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- session (saved only so you stay logged in) ---------- */
+  var store = {
+    get: function () { try { return JSON.parse(localStorage.getItem('mm_session') || 'null'); } catch (e) { return null; } },
+    set: function (v) { try { localStorage.setItem('mm_session', JSON.stringify(v)); } catch (e) {} },
+    clear: function () { try { localStorage.removeItem('mm_session'); } catch (e) {} }
+  };
+  var session = store.get();
+  var mode = 'login';
+  var state = null;
+  var offset = 0;            // server time minus phone time
+  var pingTimer = null;
+  var inflight = false;
+  var waitTick = 0;
+  var revealed = false;
+  var lastListKey = '';
+
+  function run(fn, a, b, c, d) {
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight
+      body: JSON.stringify({ action: fn.replace('api_', ''), a: a, b: b, c: c, d: d })
+    }).then(function (r) { return r.json(); });
+  }
+
+  /* ---------- auth screen ---------- */
+  function setMode(m) {
+    mode = m;
+    $('tabLogin').setAttribute('aria-selected', String(m === 'login'));
+    $('tabSignup').setAttribute('aria-selected', String(m === 'signup'));
+    $('go').textContent = m === 'login' ? 'Log in' : 'Sign up';
+    $('genderField').hidden = m === 'login';
+    $('wishField').hidden = m === 'login';
+    $('pin').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    showErr('');
+  }
+  function showErr(t) { $('err').textContent = t || ''; }
+
+  async function submit() {
+    var u = $('user').value.trim();
+    var p = $('pin').value;
+    if (!u) { showErr('Enter a username.'); return; }
+    if (!/^\d{4}$/.test(p)) { showErr('PIN must be exactly 4 digits.'); return; }
+    var g = $('gender').value;
+    if (mode === 'signup' && !g) { showErr('Choose a gender.'); return; }
+    var wishes = [$('wish1').value.trim(), $('wish2').value.trim(), $('wish3').value.trim()];
+    if (mode === 'signup' && wishes.some(function (w) { return !w; })) { showErr('Fill in all 3 wishes.'); return; }
+    showErr('');
+    $('go').disabled = true;
+    try {
+      var r = await run(mode === 'login' ? 'api_login' : 'api_signup', u, p, g, wishes);
+      if (!r.ok) { showErr(r.error); return; }
+      session = { u: r.u, t: r.t };
+      store.set(session);
+      $('pin').value = '';
+      enter();
+    } catch (e) {
+      showErr('Cannot reach the server. Check your connection.');
+    } finally {
+      $('go').disabled = false;
+    }
+  }
+
+  function loadInfo() {
+    fetch(API_URL).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.drawAt) $('authDate').textContent = fmtDate(j.drawAt).replace(' (Philippine time)', '');
+    }).catch(function () {});
+  }
+
+  function showAuth(msg) {
+    loadInfo();
+    $('home').hidden = true;
+    $('who').hidden = true;
+    $('landing').hidden = true;
+    $('auth').hidden = false;
+    $('backHome').hidden = false;
+    showErr(msg || '');
+  }
+
+  function showLanding() {
+    $('home').hidden = true;
+    $('who').hidden = true;
+    $('auth').hidden = true;
+    $('backHome').hidden = true;
+    $('landing').hidden = false;
+  }
+
+  function enter() {
+    $('landing').hidden = true;
+    $('auth').hidden = true;
+    $('backHome').hidden = true;
+    $('home').hidden = false;
+    $('who').hidden = false;
+    $('whoName').textContent = session.u.charAt(0).toUpperCase();
+    $('whoName').title = session.u;
+    $('greetName').textContent = session.u;
+    setTab('home');
+    revealed = false;
+    startPing();
+  }
+
+  function leaveLocal(msg) {
+    stopPing();
+    store.clear();
+    resetNotes();
+    session = null;
+    state = null;
+    lastListKey = '';
+    showAuth(msg);
+  }
+
+  /* ---------- heartbeat: only while the page is open AND visible ---------- */
+  async function ping() {
+    if (!session || inflight) return;
+    inflight = true;
+    var t0 = Date.now();
+    try {
+      var r = await run('api_ping', session.u, session.t);
+      var t1 = Date.now();
+      if (!r.ok) {
+        if (r.auth) { leaveLocal('Please log in again.'); return; }
+        $('net').textContent = r.error;
+        return;
+      }
+      offset = r.now - (t0 + t1) / 2;
+      state = r;
+      $('net').textContent = '';
+      render();
+    } catch (e) {
+      $('net').textContent = 'Connection lost. Trying again...';
+    } finally {
+      inflight = false;
+    }
+  }
+
+  function startPing() {
+    stopPing();
+    if (document.visibilityState === 'visible') {
+      ping();
+      pingTimer = setInterval(ping, 20000);
+    }
+  }
+  function stopPing() { if (pingTimer) { clearInterval(pingTimer); pingTimer = null; } }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!session) return;
+    if (document.visibilityState === 'visible') startPing(); else stopPing();
+  });
+
+  window.addEventListener('pagehide', function () {
+    if (!session) return;
+    try { navigator.sendBeacon(API_URL, JSON.stringify({ action: 'leave', a: session.u, b: session.t })); } catch (e) {}
+  });
+
+  /* ---------- rendering ---------- */
+  function fmtDate(ms) {
+    try {
+      return new Intl.DateTimeFormat('en-PH', {
+        timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+      }).format(new Date(ms)) + ' (Philippine time)';
+    } catch (e) { return new Date(ms).toLocaleString(); }
+  }
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+
+  function renderCountdown(ms) {
+    if (!state || state.status !== 'open') return;
+    if (ms <= 0) {
+      $('cdLabel').textContent = 'Drawing now...';
+      $('cdD').textContent = '0'; $('cdH').textContent = '00'; $('cdM').textContent = '00'; $('cdS').textContent = '00';
+      return;
+    }
+    $('cdLabel').textContent = 'Draw starts in';
+    var s = Math.floor(ms / 1000);
+    $('cdD').textContent = String(Math.floor(s / 86400));
+    $('cdH').textContent = pad(Math.floor((s % 86400) / 3600));
+    $('cdM').textContent = pad(Math.floor((s % 3600) / 60));
+    $('cdS').textContent = pad(s % 60);
+  }
+
+  function render() {
+    if (!state) return;
+    var open = state.status === 'open';
+    var drawn = state.status === 'drawn';
+    $('cdBox').hidden = !open;
+    $('drawnBox').hidden = !drawn;
+    $('cancelBox').hidden = state.status !== 'cancelled';
+    $('drawWait').hidden = !open;
+    $('drawWaitDate').textContent = fmtDate(state.drawAt);
+    $('drawWhen').textContent = fmtDate(state.drawAt);
+    $('authDate').textContent = fmtDate(state.drawAt).replace(' (Philippine time)', '');
+
+    if (drawn && state.verify) {
+      var v = state.verify;
+      $('verify').textContent = 'Checked: ' + v.givers + ' givers, ' + v.receivers + ' receivers, ' +
+        v.duplicates + ' duplicates, ' + v.selfPicks + ' self-picks.';
+    }
+
+    $('nJoined').textContent = state.joined;
+    $('nOnline').textContent = state.online;
+
+    var key = JSON.stringify(state.users);
+    if (key !== lastListKey) {
+      lastListKey = key;
+      var ul = $('people');
+      ul.textContent = '';
+      state.users.forEach(function (u) {
+        var li = document.createElement('li');
+        var d = document.createElement('span');
+        d.className = 'dot' + (u.on ? ' on' : '');
+        var n = document.createElement('span');
+        n.textContent = u.n;
+        li.appendChild(d); li.appendChild(n);
+        if (u.g) { var g = document.createElement('span'); g.className = 'g'; g.textContent = u.g; li.appendChild(g); }
+        if (u.me) { var y = document.createElement('span'); y.className = 'you'; y.textContent = 'you'; li.appendChild(y); }
+        var st = document.createElement('span');
+        st.className = 'state';
+        st.textContent = u.on ? 'online' : 'offline';
+        li.appendChild(st);
+        ul.appendChild(li);
+      });
+    }
+    renderCountdown(state.drawAt - (Date.now() + offset));
+    if (typeof testPanelUpdate === 'function') testPanelUpdate(); // test panel (safe if removed)
+  }
+
+  // Smooth countdown from the server clock; after zero, ask the server every 2 s.
+  setInterval(function () {
+    if (!state || !session) return;
+    var ms = state.drawAt - (Date.now() + offset);
+    renderCountdown(ms);
+    if (state.status === 'open' && ms <= 0 && document.visibilityState === 'visible') {
+      waitTick++;
+      if (waitTick % 8 === 0) ping();
+    }
+  }, 250);
+
+  /* ---------- reveal (fetches only your own result) ---------- */
+  async function toggleReveal() {
+    if (revealed) { hideResult(); return; }
+    $('reveal').disabled = true;
+    try {
+      var r = await run('api_result', session.u, session.t);
+      if (!r.ok) {
+        if (r.auth) { leaveLocal('Please log in again.'); return; }
+        $('revealTap').textContent = r.error;
+        return;
+      }
+      revealed = true;
+      $('revealTap').textContent = 'You got';
+      $('revealName').textContent = r.receiver;
+      $('revealName').hidden = false;
+      var wl = $('revealWishes');
+      wl.textContent = '';
+      var items = r.wishes || [];
+      if (items.length) {
+        var wt = document.createElement('span');
+        wt.className = 'wl-title';
+        wt.textContent = 'Their wish list';
+        wl.appendChild(wt);
+        items.forEach(function (w, i) {
+          var s = document.createElement('span');
+          s.className = 'wl-item';
+          s.textContent = (i + 1) + '. ' + w;
+          wl.appendChild(s);
+        });
+        wl.hidden = false;
+      } else {
+        wl.hidden = true;
+      }
+      $('revealHide').hidden = false;
+      $('reveal').classList.remove('shown');
+      void $('reveal').offsetWidth;
+      $('reveal').classList.add('shown');
+    } catch (e) {
+      $('revealTap').textContent = 'Cannot reach the server. Tap to try again.';
+    } finally {
+      $('reveal').disabled = false;
+    }
+  }
+  function hideResult() {
+    revealed = false;
+    $('revealName').textContent = '';
+    $('revealName').hidden = true;
+    $('revealWishes').textContent = '';
+    $('revealWishes').hidden = true;
+    $('revealHide').hidden = true;
+    $('revealTap').textContent = 'Tap to see who you got';
+    $('reveal').classList.remove('shown');
+  }
+
+  /* ---------- events ---------- */
+  $('tabLogin').addEventListener('click', function () { setMode('login'); });
+  $('tabSignup').addEventListener('click', function () { setMode('signup'); });
+  $('go').addEventListener('click', submit);
+  $('pin').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+  [$('user'), $('pin')].forEach(function (el) {
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+  });
+  $('reveal').addEventListener('click', toggleReveal);
+  function setTab(t) {
+    Array.prototype.forEach.call(document.querySelectorAll('.view'), function (v) {
+      v.hidden = v.getAttribute('data-tab') !== t;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'), function (b) {
+      b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === t));
+    });
+    if (t === 'album') loadAlbum();
+    if (t === 'interact') startNotes(); else stopNotes();
+    window.scrollTo(0, 0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'), function (b) {
+    b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
+  });
+
+  /* ---------- album (pictures from the img folder, shown in random order) ---------- */
+  var albumFiles = null;
+
+  function shuffleList(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function renderAlbum() {
+    var box = $('album');
+    box.textContent = '';
+    if (!albumFiles || !albumFiles.length) {
+      $('albumMsg').textContent = 'No photos yet. Put pictures in the img folder and list their names in img/list.json.';
+      return;
+    }
+    $('albumMsg').textContent = albumFiles.length + (albumFiles.length === 1 ? ' photo' : ' photos');
+    shuffleList(albumFiles.slice()).forEach(function (f) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'acard';
+      b.style.setProperty('--r', (Math.random() * 6 - 3).toFixed(1) + 'deg');
+      var im = document.createElement('img');
+      im.loading = 'lazy';
+      im.alt = '';
+      im.src = 'img/' + encodeURIComponent(f);
+      b.appendChild(im);
+      b.addEventListener('click', function () {
+        $('lightImg').src = im.src;
+        $('lightbox').hidden = false;
+      });
+      box.appendChild(b);
+    });
+  }
+
+  async function loadAlbum() {
+    if (albumFiles) return;
+    $('albumMsg').textContent = 'Loading...';
+    var files = [];
+    try {
+      var r2 = await fetch('img/list.json'); // a JSON array of file names inside the img folder
+      var j2 = await r2.json();
+      files = Array.isArray(j2) ? j2 : (j2.files || []);
+    } catch (e) {}
+    if (!files.length) {
+      try { // fallback: read the folder listing if the host shows one
+        var r3 = await fetch('img/');
+        var h = await r3.text();
+        var re = /href="([^"?#]+\.(?:png|jpe?g|gif|webp|avif|svg))"/gi, m;
+        while ((m = re.exec(h))) {
+          var nm = decodeURIComponent(m[1].split('/').pop());
+          if (files.indexOf(nm) < 0) files.push(nm);
+        }
+      } catch (e) {}
+    }
+    albumFiles = files.length ? files : null;
+    renderAlbum();
+  }
+
+  $('albumShuffle').addEventListener('click', function () {
+    if (!albumFiles) loadAlbum(); else renderAlbum();
+  });
+  $('lightbox').addEventListener('click', function () { this.hidden = true; $('lightImg').removeAttribute('src'); });
+
+  /* ---------- sticky wall (shared by everyone) ---------- */
+  var NOTE_SIZE = 118;
+  var notesMap = {};      // id -> { n: note, el: element }
+  var imgCache = {};      // id -> promise of the drawing (data URL)
+  var notesTimer = null;
+  var notesEpoch = 0;     // bumps on every local change, so an older poll cannot undo it
+  var dragId = null;
+  var openId = null;
+  var noteColor = 'yellow';
+
+  function resetNotes() {
+    stopNotes();
+    notesMap = {};
+    imgCache = {};
+    notesEpoch++;
+    dragId = null;
+    var b = $('board');
+    if (b) b.textContent = '';
+  }
+
+  function getNoteImg(id) {
+    if (!imgCache[id]) {
+      imgCache[id] = run('api_noteimg', session.u, session.t, id).then(function (r) {
+        if (!r.ok) { delete imgCache[id]; return ''; }
+        return r.img || '';
+      }).catch(function () { delete imgCache[id]; return ''; });
+    }
+    return imgCache[id];
+  }
+
+  function place(el, n) {
+    el.style.setProperty('--x', n.x);
+    el.style.setProperty('--y', n.y);
+  }
+
+  function buildBody(el, n) {
+    if (n.t) {
+      var t = document.createElement('div');
+      t.className = 'st-text';
+      t.textContent = n.t;
+      el.appendChild(t);
+    }
+    if (n.d) {
+      el.classList.add('has-img');
+      var im = document.createElement('img');
+      im.alt = '';
+      getNoteImg(n.i).then(function (src) { if (src) im.src = src; });
+      el.appendChild(im);
+    }
+    var by = document.createElement('div');
+    by.className = 'st-by';
+    by.textContent = n.u;
+    el.appendChild(by);
+  }
+
+  function makeNote(n) {
+    var el = document.createElement('div');
+    el.className = 'sticky c-' + n.c + (n.k ? ' mine' : '');
+    el.style.setProperty('--r', n.r + 'deg');
+    place(el, n);
+    buildBody(el, n);
+
+    var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, dragging = false, suppress = false;
+    el.addEventListener('pointerdown', function (e) {
+      if (!n.k) return;
+      dragging = true; moved = false;
+      sx = e.clientX; sy = e.clientY; ox = n.x; oy = n.y;
+      dragId = n.i;
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      el.classList.add('lift');
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+      var board = $('board');
+      var bw = Math.max(1, board.clientWidth - NOTE_SIZE);
+      var bh = Math.max(1, board.clientHeight - NOTE_SIZE);
+      n.x = Math.min(1, Math.max(0, ox + dx / bw));
+      n.y = Math.min(1, Math.max(0, oy + dy / 0.95 / bh)); // 0.95 = the board is tilted back a little
+      place(el, n);
+    });
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('lift');
+      dragId = null;
+      if (moved) {
+        suppress = true;
+        notesEpoch++;
+        run('api_notemove', session.u, session.t, n.i, { x: n.x, y: n.y }).catch(function () {});
+      }
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('click', function () {
+      if (suppress) { suppress = false; return; }
+      openNote(n);
+    });
+    return el;
+  }
+
+  function addNote(n) {
+    if (notesMap[n.i]) return;
+    var el = makeNote(n);
+    notesMap[n.i] = { n: n, el: el };
+    $('board').appendChild(el);
+  }
+
+  function applyNotes(list) {
+    var seen = {};
+    list.forEach(function (n) {
+      seen[n.i] = true;
+      var it = notesMap[n.i];
+      if (!it) { addNote(n); }
+      else if (dragId !== n.i) { it.n.x = n.x; it.n.y = n.y; place(it.el, it.n); }
+    });
+    Object.keys(notesMap).forEach(function (id) {
+      if (!seen[id]) { notesMap[id].el.remove(); delete notesMap[id]; }
+    });
+    $('noteMsg').textContent = list.length
+      ? list.length + (list.length === 1 ? ' note' : ' notes') + ' on the wall. Tap one to read it. Drag your own anywhere.'
+      : 'The wall is empty. Be the first to stick a note!';
+  }
+
+  async function pullNotes() {
+    if (!session || dragId) return;
+    var ep = notesEpoch;
+    try {
+      var r = await run('api_notes', session.u, session.t);
+      if (!r.ok) { if (r.auth) leaveLocal('Please log in again.'); return; }
+      if (ep !== notesEpoch || dragId) return;
+      applyNotes(r.notes);
+    } catch (e) {}
+  }
+
+  function startNotes() {
+    stopNotes();
+    pullNotes();
+    notesTimer = setInterval(function () {
+      if (document.visibilityState === 'visible') pullNotes();
+    }, 6000);
+  }
+  function stopNotes() { if (notesTimer) { clearInterval(notesTimer); notesTimer = null; } }
+
+  // 3D tilt of the wall with the mouse
+  $('stage').addEventListener('pointermove', function (e) {
+    if (dragId || e.pointerType === 'touch') return;
+    var r = this.getBoundingClientRect();
+    var f = (e.clientX - r.left) / r.width - 0.5;
+    $('board').style.setProperty('--ry', (f * 12).toFixed(1) + 'deg');
+  });
+  $('stage').addEventListener('pointerleave', function () {
+    $('board').style.setProperty('--ry', '0deg');
+  });
+
+  /* ----- read / remove a note ----- */
+  function openNote(n) {
+    var holder = $('viewNote');
+    holder.textContent = '';
+    var el = document.createElement('div');
+    el.className = 'sticky big c-' + n.c;
+    buildBody(el, n);
+    holder.appendChild(el);
+    $('noteDelete').hidden = !n.k;
+    openId = n.i;
+    $('noteView').hidden = false;
+  }
+  $('noteViewClose').addEventListener('click', function () { $('noteView').hidden = true; openId = null; });
+  $('noteView').addEventListener('click', function (e) { if (e.target === this) { this.hidden = true; openId = null; } });
+  $('noteDelete').addEventListener('click', async function () {
+    if (!openId) return;
+    var id = openId;
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var r = await run('api_notedel', session.u, session.t, id);
+      if (r.ok) {
+        notesEpoch++;
+        if (notesMap[id]) { notesMap[id].el.remove(); delete notesMap[id]; }
+        $('noteView').hidden = true;
+        openId = null;
+      } else if (r.auth) {
+        leaveLocal('Please log in again.');
+      } else {
+        $('noteMsg').textContent = r.error;
+        $('noteView').hidden = true;
+      }
+    } catch (e) {
+      $('noteMsg').textContent = 'Cannot reach the server.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  /* ----- new note: write + draw ----- */
+  var cv = $('noteCanvas');
+  var ctx = cv.getContext('2d');
+  var penDown = false, drew = false;
+  ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#222';
+
+  function pt(e) {
+    var r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height };
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    penDown = true; drew = true;
+    var p = pt(e);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.1, p.y); ctx.stroke();
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!penDown) return;
+    var p = pt(e);
+    ctx.lineTo(p.x, p.y); ctx.stroke();
+  });
+  ['pointerup', 'pointercancel'].forEach(function (ev) {
+    cv.addEventListener(ev, function () { penDown = false; });
+  });
+  function clearCanvas() { ctx.clearRect(0, 0, cv.width, cv.height); drew = false; }
+  $('noteClear').addEventListener('click', clearCanvas);
+
+  function setNoteColor(c) {
+    noteColor = c;
+    $('paper').className = 'paper c-' + c;
+    Array.prototype.forEach.call(document.querySelectorAll('#noteColors .swatch'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-c') === c));
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#noteColors .swatch'), function (b) {
+    b.addEventListener('click', function () { setNoteColor(b.getAttribute('data-c')); });
+  });
+
+  $('noteNew').addEventListener('click', function () {
+    $('noteText').value = '';
+    $('noteErr').textContent = '';
+    clearCanvas();
+    setNoteColor('yellow');
+    $('composer').hidden = false;
+  });
+  $('noteCancel').addEventListener('click', function () { $('composer').hidden = true; });
+
+  $('notePost').addEventListener('click', async function () {
+    var text = $('noteText').value.trim();
+    if (!text && !drew) { $('noteErr').textContent = 'Write or draw something first.'; return; }
+    var img = drew ? cv.toDataURL('image/png') : '';
+    if (img.length > 38000) { // too big for the sheet: shrink it
+      var small = document.createElement('canvas');
+      small.width = 120; small.height = 80;
+      small.getContext('2d').drawImage(cv, 0, 0, 120, 80);
+      img = small.toDataURL('image/png');
+    }
+    $('noteErr').textContent = '';
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var r = await run('api_notepost', session.u, session.t, { t: text, c: noteColor, img: img });
+      if (!r.ok) {
+        if (r.auth) { leaveLocal('Please log in again.'); return; }
+        $('noteErr').textContent = r.error;
+        return;
+      }
+      notesEpoch++;
+      if (img) imgCache[r.note.i] = Promise.resolve(img);
+      addNote(r.note);
+      $('composer').hidden = true;
+    } catch (e) {
+      $('noteErr').textContent = 'Cannot reach the server. Check your connection.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('logout').addEventListener('click', async function () {
+    var s = session;
+    leaveLocal('');
+    try { await run('api_logout', s.u, s.t); } catch (e) {}
+  });
+
+  /* ===== TEST PANEL JS START (temporary) ===== */
+  var TEST_KEY = 'monito-test'; // must match TEST_KEY in code.gs
+
+  function testPanelUpdate() { $('testPanel').hidden = !(state && state.test); }
+
+  async function testRun(fn, arg) {
+    var out = $('testOut');
+    out.textContent = 'Working...';
+    try {
+      var r = await run(fn, TEST_KEY, arg);
+      if (!r.ok) { out.textContent = r.error; return; }
+      if (fn === 'test_pairs') {
+        var v = r.verify;
+        out.textContent = r.pairs.map(function (p) { return p[0] + ' gives to ' + p[1]; }).join('\n') +
+          '\n\nChecked: ' + v.givers + ' givers, ' + v.receivers + ' receivers, ' +
+          v.duplicates + ' duplicates, ' + v.selfPicks + ' self-picks. ' + (v.ok ? 'PASS' : 'FAIL');
+      } else {
+        out.textContent = r.msg || 'Done.';
+      }
+      if (fn === 'test_reset' || fn === 'test_clearfakes') { hideResult(); lastListKey = ''; }
+      setTimeout(ping, 400);
+    } catch (e) {
+      out.textContent = 'Cannot reach the server.';
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-test]'), function (b) {
+    b.addEventListener('click', function () { testRun(b.getAttribute('data-test'), b.getAttribute('data-arg')); });
+  });
+  /* ===== TEST PANEL JS END ===== */
+
+  /* ---------- start ---------- */
+  $('goSignup').addEventListener('click', function () { showAuth(''); setMode('signup'); });
+  $('goLogin').addEventListener('click', function () { showAuth(''); setMode('login'); });
+  $('backHome').addEventListener('click', showLanding);
+
+  if (session && session.u && session.t) {
+    enter();
+  } else if (/[?&]mode=signup/.test(location.search)) {
+    showAuth('');
+    setMode('signup');
+  } else {
+    showLanding();
+  }
+})();
+</script>
+</body>
+</html>
