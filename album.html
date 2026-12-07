@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Monito Monita - Album</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  body.page-album {
+    overscroll-behavior: none;
+  }
+  /* Fills the whole screen (edge to edge, top to the tab bar) using normal page
+     layout only. It does NOT use the browser Fullscreen API. */
+  html body.page-album { overflow: hidden; }
+  html body.page-album .wrap {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    min-height: 0;
+  }
+  html body.page-album .reels {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    min-height: 0;
+    margin: 0 auto;
+    border-radius: 0;
+    transform: none;
+  }
+  html body.page-album .reel {
+    height: 100%;
+    border-radius: 0;
+  }
+  html body.page-album .reel-actions {
+    left: auto;
+    right: 12px;
+    bottom: 110px;
+  }
+  html body.page-album .reel-footer {
+    left: 14px;
+    right: 14px;
+    bottom: 16px;
+    max-height: calc(100% - 140px);
+  }
+  html body.page-album .reel-counter {
+    top: calc(14px + env(safe-area-inset-top));
+    right: max(12px, calc((100vw - 440px) / 2 + 12px));
+  }
+  html body.page-album .reel-bar {
+    display: block;
+  }
+  @media (max-width: 600px) {
+    html body.page-album .reels { max-width: none; }
+  }
+  .reels {
+    overscroll-behavior-y: contain;
+    scroll-snap-type: y mandatory;
+    scroll-behavior: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  .reel {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    contain: layout paint;
+  }
+  .reel > img {
+    animation: none;
+    opacity: 0;
+    transform: scale(1.04);
+    transition: opacity .35s ease, transform .9s cubic-bezier(.2,.7,.3,1);
+    -webkit-user-drag: none;
+  }
+  .reel > img.ready { opacity: 1; }
+  .reel.active > img.ready { transform: scale(1); }
+  .reel.loading {
+    background: linear-gradient(110deg, #0c0c0c 30%, #1f1f1f 50%, #0c0c0c 70%);
+    background-size: 200% 100%;
+    animation: reelSkel 1.2s linear infinite;
+  }
+  @keyframes reelSkel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .reel-comments {
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .reel-counter {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top));
+    right: max(12px, calc((100vw - 440px) / 2 + 12px));
+    z-index: 15;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(0,0,0,.45);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+    transition: opacity .25s ease;
+  }
+  .reel-bar {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    width: 100%;
+    max-width: 440px;
+    transform: translateX(-50%);
+    height: 3px;
+    z-index: 15;
+    background: rgba(255,255,255,.18);
+    pointer-events: none;
+    transition: opacity .25s ease;
+  }
+  .reel-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform .3s cubic-bezier(.2,.7,.3,1);
+  }
+  body.kb-open .reel-bar { opacity: 0; }
+  .reel-action-btn.download svg { width: 22px; height: 22px; display: block; }
+  @media (max-width: 600px) {
+    .reel-bar { max-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reel.loading { animation: none; }
+    .reel > img { transition: opacity .2s ease; transform: none; }
+    .reel-bar i { transition: none; }
+  }
+</style>
+</head>
+<body class="page-album">
+<div class="wrap">
+  <main>
+    <p class="muted small" id="albumMsg" style="display:none;text-align:center;padding:20px 0"></p>
+    <div class="reels" id="reels"></div>
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <button type="button" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" data-tab="people">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.3c2.2.6 3.5 2.6 3.5 5.7"/></svg>
+      <span>People</span>
+    </button>
+    <button type="button" data-tab="draw">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v8a1 1 0 001 1h12a1 1 0 001-1v-8"/><path d="M7.5 8a2.5 2.5 0 010-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 010 5"/></svg>
+      <span>Draw</span>
+    </button>
+    <button type="button" data-tab="album">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg>
+      <span>Album</span>
+    </button>
+    <button type="button" data-tab="interact">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 011 1v9l-6 6H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M14 20v-5a1 1 0 011-1h5"/></svg>
+      <span>Interact</span>
+    </button>
+  </nav>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  if (!requireAuth()) return;
+  setupTabbar('album');
+
+  // When a queued action finally lands, refresh so the temp item is replaced
+  // by the server's version (or disappears).
+  outboxOnDone = function (e) {
+    if (String(e.action).indexOf('album') === 0) pullAlbumData();
+  };
+
+  var albumFiles = null;
+  var albumData = { reactions: {}, comments: [], me: '' };
+  var albumServer = { reactions: {}, comments: [], me: '' };
+  var albumDataTimer = null;
+  var reelsEl = null;
+  var reelEls = [];
+
+  function shuffleList(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function myKey_() { return albumData.me || (session && session.u ? session.u.toLowerCase() : ''); }
+  function isLiked(img) {
+    var users = albumData.reactions && albumData.reactions[img];
+    return !!(users && users[myKey_()]);
+  }
+  function likeCount(img) {
+    var users = albumData.reactions && albumData.reactions[img];
+    if (!users) return 0;
+    var c = 0;
+    Object.keys(users).forEach(function (k) { if (users[k]) c++; });
+    return c;
+  }
+
+  function buildReel(file, idx) {
+    var reel = document.createElement('div');
+    reel.className = 'reel';
+    reel.dataset.index = String(idx);
+
+    reel.classList.add('loading');
+    var img = document.createElement('img');
+    img.alt = '';
+    img.draggable = false;
+    img.decoding = 'async';
+    img.loading = idx < 3 ? 'eager' : 'lazy';
+    img.addEventListener('load', function () {
+      img.classList.add('ready');
+      reel.classList.remove('loading');
+    });
+    img.addEventListener('error', function () {
+      reel.classList.remove('loading');
+      reel.classList.add('broken');
+    });
+    img.src = 'img/' + encodeURIComponent(file);
+    if (img.complete && img.naturalWidth) {
+      img.classList.add('ready');
+      reel.classList.remove('loading');
+    }
+    reel.appendChild(img);
+
+    var grad = document.createElement('div');
+    grad.className = 'reel-gradient';
+    reel.appendChild(grad);
+
+    var actions = document.createElement('div');
+    actions.className = 'reel-actions';
+
+    var heartBtn = document.createElement('button');
+    heartBtn.type = 'button';
+    heartBtn.className = 'reel-action-btn heart';
+    heartBtn.innerHTML = '<span class="ico">\u2661</span><span class="lbl"></span>';
+    heartBtn.setAttribute('aria-label', 'Like');
+    heartBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleHeart(file); });
+    actions.appendChild(heartBtn);
+
+    var cmtBtn = document.createElement('button');
+    cmtBtn.type = 'button';
+    cmtBtn.className = 'reel-action-btn comment';
+    cmtBtn.innerHTML = '<span class="ico">\uD83D\uDCAC</span><span class="lbl"></span>';
+    cmtBtn.setAttribute('aria-label', 'Comment');
+    actions.appendChild(cmtBtn);
+
+    var dlBtn = document.createElement('button');
+    dlBtn.type = 'button';
+    dlBtn.className = 'reel-action-btn download';
+    dlBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>';
+    dlBtn.setAttribute('aria-label', 'Download photo');
+    dlBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var a = document.createElement('a');
+      a.href = 'img/' + encodeURIComponent(file);
+      a.download = file;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { a.remove(); }, 0);
+    });
+    actions.appendChild(dlBtn);
+    reel.appendChild(actions);
+
+    var footer = document.createElement('div');
+    footer.className = 'reel-footer';
+    var cmts = document.createElement('div');
+    cmts.className = 'reel-comments';
+    footer.appendChild(cmts);
+    var form = document.createElement('form');
+    form.className = 'reel-comment-form';
+    form.innerHTML = '<input type="text" maxlength="300" placeholder="Add a comment..." autocomplete="off" enterkeyhint="send"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>';
+    footer.appendChild(form);
+    form.querySelector('button').addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+    });
+    reel.appendChild(footer);
+
+    cmtBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var inp = form.querySelector('input');
+      if (inp) inp.focus({ preventScroll: true });
+    });
+    form.querySelector('input').addEventListener('focus', function () {
+      document.body.classList.add('kb-open');
+      updateKb();
+      setTimeout(updateKb, 150);
+      setTimeout(updateKb, 400);
+      setTimeout(function () { window.scrollTo(0, 0); }, 50);
+    });
+    form.querySelector('input').addEventListener('blur', function () {
+      document.body.classList.remove('kb-open');
+      document.documentElement.style.setProperty('--kb', '0px');
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!session) return;
+      var inp = form.querySelector('input');
+      var text = (inp.value || '').trim();
+      if (!text) return;
+      postComment(file, text);
+      inp.value = '';
+      inp.blur();
+    });
+
+    var lastTap = 0, lastX = 0, lastY = 0;
+    var downAt = 0, downX = 0, downY = 0, moved = false;
+    reel.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button, input, form, .reel-comments')) { downAt = 0; return; }
+      downAt = Date.now();
+      downX = e.clientX; downY = e.clientY; moved = false;
+    });
+    reel.addEventListener('pointermove', function (e) {
+      if (!downAt) return;
+      if (Math.abs(e.clientX - downX) > 10 || Math.abs(e.clientY - downY) > 10) moved = true;
+    });
+    reel.addEventListener('pointerup', function (e) {
+      if (!downAt) return;
+      var dur = Date.now() - downAt;
+      downAt = 0;
+      if (dur > 400 || moved) return;
+      if (e.target.closest('button, input, form, .reel-comments')) return;
+      var now = Date.now();
+      if (now - lastTap < 320 &&
+          Math.abs(e.clientX - lastX) < 40 &&
+          Math.abs(e.clientY - lastY) < 40) {
+        lastTap = 0;
+        if (!isLiked(file)) toggleHeart(file);
+        showHeartBurst(reel, e.clientX, e.clientY);
+      } else {
+        lastTap = now;
+        lastX = e.clientX; lastY = e.clientY;
+      }
+    });
+
+    return reel;
+  }
+
+  function showHeartBurst(reel, x, y) {
+    var rect = reel.getBoundingClientRect();
+    var h = document.createElement('div');
+    h.className = 'heart-burst';
+    h.textContent = '\u2764\uFE0F';
+    h.style.left = (x - rect.left) + 'px';
+    h.style.top = (y - rect.top) + 'px';
+    reel.appendChild(h);
+    setTimeout(function () { h.remove(); }, 900);
+  }
+
+  function toggleHeart(img) {
+    if (!session) return;
+    var liked = isLiked(img);
+    // Same key = last-wins, so react/undo/react collapses to one request.
+    outboxEnqueue('api_albumreact', session.u, session.t, img, liked ? '' : '\u2764\uFE0F',
+                  null, null, { key: 'albumreact|' + img });
+    rebuildAlbumView();
+  }
+
+  function postComment(img, text) {
+    if (!session) return;
+    var tempId = 'tmp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    outboxEnqueue('api_albumcomment', session.u, session.t, img, text, '', null, {
+      id: tempId,
+      extra: { f: tempId }
+    });
+    rebuildAlbumView();
+  }
+
+  function updateAllReelsUI() {
+    if (!albumFiles) return;
+    for (var i = 0; i < reelEls.length; i++) {
+      var reel = reelEls[i];
+      if (!reel) continue;
+      var file = albumFiles[i];
+      if (!file) continue;
+      var heart = reel.querySelector('.reel-action-btn.heart');
+      if (heart) {
+        var liked = isLiked(file);
+        heart.classList.toggle('liked', liked);
+        var ico = heart.querySelector('.ico');
+        if (ico) ico.textContent = liked ? '\u2764\uFE0F' : '\u2661';
+        var lc = likeCount(file);
+        var lbl = heart.querySelector('.lbl');
+        if (lbl) lbl.textContent = lc ? String(lc) : '';
+      }
+      updateReelComments(file);
+    }
+  }
+
+  function updateReelComments(img) {
+    if (!albumFiles) return;
+    var idx = albumFiles.indexOf(img);
+    if (idx < 0) return;
+    var reel = reelEls[idx];
+    if (!reel) return;
+    var box = reel.querySelector('.reel-comments');
+    if (!box) return;
+    var list = (albumData.comments || []).filter(function (c) { return c.im === img; });
+    list.sort(function (a, b) { return a.d - b.d; });
+    // Skip the rebuild when nothing changed, so polling never resets the
+    // comment scroll position or closes an open "Delete" button.
+    var sig = list.map(function (c) { return c.i + '|' + c.t + '|' + (c.k ? 1 : 0); }).join('\n');
+    if (reel._cmtSig === sig) return;
+    reel._cmtSig = sig;
+    box.textContent = '';
+    list.forEach(function (c) {
+      var el = document.createElement('div');
+      el.className = 'reel-comment';
+      var b = document.createElement('b');
+      b.textContent = c.u;
+      var hue = 0;
+      for (var hi = 0; hi < c.u.length; hi++) hue = (hue * 31 + c.u.charCodeAt(hi)) % 360;
+      b.style.color = 'hsl(' + hue + ', 90%, 72%)';
+      el.appendChild(b);
+      el.appendChild(document.createTextNode(c.t));
+      if (c.k) {
+        el.classList.add('mine');
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'reel-comment-del';
+        del.textContent = 'Delete';
+        del.setAttribute('aria-label', 'Delete comment');
+        del.addEventListener('click', function (e) {
+          e.stopPropagation();
+          deleteComment(c.i);
+        });
+        el.appendChild(del);
+        el.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (e.target === del) return;
+          var wasOpen = el.classList.contains('show-del');
+          Array.prototype.forEach.call(box.querySelectorAll('.show-del'), function (x) { x.classList.remove('show-del'); });
+          if (wasOpen) return;
+          el.classList.add('show-del');
+          clearTimeout(el._delTimer);
+          el._delTimer = setTimeout(function () { el.classList.remove('show-del'); }, 4000);
+        });
+      }
+      box.appendChild(el);
+    });
+    var cntLbl = reel.querySelector('.reel-action-btn.comment .lbl');
+    if (cntLbl) cntLbl.textContent = list.length ? String(list.length) : '';
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function deleteComment(id) {
+    if (!session) return;
+    // If the create is still queued, cancel it instead of create-then-delete.
+    var wasPending = outboxRead().some(function (e) { return e.id === id; });
+    if (wasPending) {
+      outboxRemove(id);
+      rebuildAlbumView();
+      return;
+    }
+    outboxEnqueue('api_albumdel', session.u, session.t, id, null, null, null,
+                  { key: 'albumdel|' + id });
+    rebuildAlbumView();
+  }
+
+  async function pullAlbumData() {
+    if (!session) return;
+    try {
+      var r = await run('api_album', session.u, session.t);
+      if (!r.ok) { if (r.auth) { leaveLocal('Please log in again.'); return; } return; }
+      albumServer = {
+        reactions: r.reactions || {},
+        comments: r.comments || [],
+        me: r.me || ''
+      };
+      rebuildAlbumView();
+    } catch (e) {}
+  }
+
+  /**
+   * Display = server truth + whatever is still queued in the outbox.
+   * This is re-run after every enqueue and every poll, so a queued action is
+   * always visible locally and disappears only once the server confirms it.
+   */
+  function rebuildAlbumView() {
+    var reactions = {};
+    var srcR = albumServer.reactions || {};
+    Object.keys(srcR).forEach(function (img) {
+      reactions[img] = {};
+      Object.keys(srcR[img] || {}).forEach(function (u) { reactions[img][u] = srcR[img][u]; });
+    });
+    var comments = (albumServer.comments || []).slice();
+    var me = albumServer.me || (session && session.u ? session.u.toLowerCase() : '');
+    outboxRead().forEach(function (e) {
+      if (e.action === 'api_albumreact') {
+        var img = e.c, react = e.d, uk = String(e.a || '').toLowerCase();
+        if (!reactions[img]) reactions[img] = {};
+        if (react) reactions[img][uk] = react;
+        else delete reactions[img][uk];
+      } else if (e.action === 'api_albumcomment') {
+        var exists = comments.some(function (c) { return c.i === e.id; });
+        if (!exists) {
+          comments.push({ i: e.id, im: e.c, u: e.a, t: e.d, rp: '', d: e.ts, k: true });
+        }
+      } else if (e.action === 'api_albumdel') {
+        var id = e.c;
+        comments = comments.filter(function (c) { return c.i !== id; });
+      }
+    });
+    albumData = { reactions: reactions, comments: comments, me: me };
+    updateAllReelsUI();
+  }
+
+  function startAlbumData() {
+    stopAlbumData();
+    pullAlbumData();
+    albumDataTimer = setInterval(function () {
+      if (document.visibilityState === 'visible') pullAlbumData();
+    }, 15000);
+  }
+  function stopAlbumData() { if (albumDataTimer) { clearInterval(albumDataTimer); albumDataTimer = null; } }
+
+  async function loadAlbum() {
+    if (albumFiles) { if (!reelEls.length) renderReels(); return; }
+    var msgEl = $('albumMsg');
+    if (msgEl) { msgEl.textContent = 'Loading photos...'; msgEl.style.display = 'block'; }
+    var files = [];
+    function have(nm) { return files.indexOf(nm) >= 0; }
+    function add(nm) {
+      nm = String(nm || '').trim().split('?')[0].split('/').pop();
+      if (!nm) return;
+      if (!/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(nm)) return;
+      if (!have(nm)) files.push(nm);
+    }
+
+    var manifests = ['img/list.json', 'img/files.json', 'img/images.json', 'img/manifest.json'];
+    for (var i = 0; i < manifests.length; i++) {
+      try {
+        var rm = await fetch(manifests[i] + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!rm.ok) continue;
+        var jm = await rm.json();
+        var arr = Array.isArray(jm) ? jm
+                : (jm && Array.isArray(jm.files)) ? jm.files
+                : (jm && Array.isArray(jm.images)) ? jm.images
+                : (jm && Array.isArray(jm.list)) ? jm.list
+                : [];
+        arr.forEach(add);
+        if (files.length) break;
+      } catch (e) {}
+    }
+
+    if (!files.length) {
+      var probeExts = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
+      var PROBE_MAX = 60;
+      for (var pe = 0; pe < probeExts.length && !files.length; pe++) {
+        var ext = probeExts[pe];
+        var jobs = [];
+        for (var n = 1; n <= PROBE_MAX; n++) {
+          (function (num) {
+            jobs.push(new Promise(function (resolve) {
+              var im = new Image();
+              im.onload = function () { resolve('img' + num + '.' + ext); };
+              im.onerror = function () { resolve(null); };
+              im.src = 'img/img' + num + '.' + ext;
+            }));
+          })(n);
+        }
+        try {
+          var hits = await Promise.all(jobs);
+          hits.forEach(function (f) { if (f) add(f); });
+        } catch (e) {}
+      }
+    }
+
+    if (!files.length) {
+      var listingPaths = ['img/', 'img', '.'];
+      for (var p = 0; p < listingPaths.length && !files.length; p++) {
+        try {
+          var rl = await fetch(listingPaths[p] + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!rl.ok) continue;
+          var html = await rl.text();
+          var patterns = [
+            /href\s*=\s*["']([^"'?#]+\.(?:png|jpe?g|gif|webp|avif|svg|bmp))["']/gi,
+            /src\s*=\s*["']([^"'?#]+\.(?:png|jpe?g|gif|webp|avif|svg|bmp))["']/gi
+          ];
+          for (var q = 0; q < patterns.length; q++) {
+            var re = patterns[q], m;
+            while ((m = re.exec(html))) {
+              var part = m[1].split('?')[0];
+              if (listingPaths[p] === 'img/' || listingPaths[p] === 'img' || part.indexOf('/') < 0 || /(^|\/)img\//.test(part)) {
+                add(decodeURIComponent(part.split('/').pop()));
+              }
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    var savedOrder = null;
+    try { savedOrder = JSON.parse(sessionStorage.getItem('mm_album_order') || 'null'); } catch (e) {}
+    if (files.length) {
+      if (Array.isArray(savedOrder) && savedOrder.length) {
+        // Keep the same shuffled order when coming back from another tab.
+        var kept = savedOrder.filter(function (f) { return files.indexOf(f) >= 0; });
+        files.forEach(function (f) { if (kept.indexOf(f) < 0) kept.push(f); });
+        albumFiles = kept;
+      } else {
+        albumFiles = shuffleList(files.slice());
+      }
+      try { sessionStorage.setItem('mm_album_order', JSON.stringify(albumFiles)); } catch (e) {}
+    } else {
+      albumFiles = null;
+    }
+    if (!albumFiles) {
+      if (msgEl) {
+        msgEl.textContent = 'No photos found. Add pictures named img1.png, img2.png, ... inside the img folder.';
+        msgEl.style.display = 'block';
+      }
+      return;
+    }
+    if (msgEl) msgEl.style.display = 'none';
+    renderReels();
+  }
+
+  function renderReels() {
+    reelsEl = $('reels');
+    if (!reelsEl) return;
+    reelsEl.textContent = '';
+    reelEls = [];
+    if (!albumFiles || !albumFiles.length) return;
+    for (var i = 0; i < albumFiles.length; i++) {
+      var reel = buildReel(albumFiles[i], i);
+      reelsEl.appendChild(reel);
+      reelEls.push(reel);
+    }
+    updateAllReelsUI();
+    setupScrollEngine();
+  }
+
+  var activeIdx = 0;
+  var lastActive = -1;
+  var scrollIO = null;
+  var navBound = false;
+  var counterEl = null;
+  var barEl = null;
+  var wheelLock = 0;
+  var lastWheelAt = 0;
+  var lastScrollAt = 0;
+
+  function ensureHud() {
+    if (!barEl) {
+      barEl = document.createElement('div');
+      barEl.className = 'reel-bar';
+      barEl.innerHTML = '<i></i>';
+      document.body.appendChild(barEl);
+    }
+  }
+
+  function preloadAround(i) {
+    for (var k = i - 1; k <= i + 3; k++) {
+      var r = reelEls[k];
+      if (!r) continue;
+      var im = r.firstChild;
+      if (!im || im.tagName !== 'IMG') continue;
+      if (im.loading === 'lazy') im.loading = 'eager';
+      if (im.decode) { try { im.decode().catch(function () {}); } catch (e) {} }
+    }
+  }
+
+  function setActive(i) {
+    if (!albumFiles || i < 0 || i >= reelEls.length) return;
+    if (reelEls[lastActive]) reelEls[lastActive].classList.remove('active');
+    reelEls[i].classList.add('active');
+    lastActive = i;
+    activeIdx = i;
+    ensureHud();
+    barEl.firstChild.style.transform = 'scaleX(' + ((i + 1) / reelEls.length) + ')';
+    preloadAround(i);
+    try { sessionStorage.setItem('mm_album_pos', albumFiles[i]); } catch (e) {}
+  }
+
+  function goTo(i, smooth) {
+    if (!reelsEl || !reelEls.length) return;
+    i = Math.max(0, Math.min(reelEls.length - 1, i));
+    reelsEl.scrollTo({ top: i * reelsEl.clientHeight, behavior: smooth === false ? 'auto' : 'smooth' });
+  }
+
+  function realign() {
+    if (!reelsEl || !reelEls.length) return;
+    if (document.body.classList.contains('kb-open')) return;
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+    if (Date.now() - lastScrollAt < 200) return;
+    var want = activeIdx * reelsEl.clientHeight;
+    if (Math.abs(reelsEl.scrollTop - want) > 2) reelsEl.scrollTo({ top: want, behavior: 'auto' });
+  }
+
+  function setupScrollEngine() {
+    if (!reelsEl || !reelEls.length) return;
+
+    var startIdx = 0;
+    try {
+      var sp = sessionStorage.getItem('mm_album_pos');
+      var si = sp ? albumFiles.indexOf(sp) : -1;
+      if (si > 0) startIdx = si;
+    } catch (e) {}
+    activeIdx = startIdx;
+    lastActive = -1;
+    if (startIdx > 0) reelsEl.scrollTop = startIdx * reelsEl.clientHeight;
+
+    if (scrollIO) { scrollIO.disconnect(); scrollIO = null; }
+    if ('IntersectionObserver' in window) {
+      scrollIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting || en.intersectionRatio < 0.6) return;
+          var i = Number(en.target.dataset.index);
+          if (i !== lastActive) setActive(i);
+        });
+      }, { root: reelsEl, threshold: [0.6] });
+      reelEls.forEach(function (r) { scrollIO.observe(r); });
+    }
+    setActive(startIdx);
+
+    if (navBound) return;
+    navBound = true;
+
+    reelsEl.addEventListener('scroll', function () { lastScrollAt = Date.now(); }, { passive: true });
+
+    // Mouse wheel / trackpad: exactly one reel per gesture, never skips several.
+    reelsEl.addEventListener('wheel', function (e) {
+      if (e.ctrlKey) return;
+      var cm = e.target && e.target.closest ? e.target.closest('.reel-comments') : null;
+      if (cm && cm.scrollHeight > cm.clientHeight + 1) {
+        var atTop = cm.scrollTop <= 0;
+        var atBottom = cm.scrollTop + cm.clientHeight >= cm.scrollHeight - 1;
+        if ((e.deltaY < 0 && !atTop) || (e.deltaY > 0 && !atBottom)) return;
+      }
+      e.preventDefault();
+      var now = Date.now();
+      var gap = now - lastWheelAt;
+      lastWheelAt = now;
+      if (gap < 160 || now - wheelLock < 450 || Math.abs(e.deltaY) < 4) return;
+      wheelLock = now;
+      goTo(activeIdx + (e.deltaY > 0 ? 1 : -1));
+    }, { passive: false });
+
+    // Keyboard navigation.
+    document.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      var k = e.key;
+      if (k === 'ArrowDown' || k === 'PageDown' || k === 'j') { e.preventDefault(); goTo(activeIdx + 1); }
+      else if (k === 'ArrowUp' || k === 'PageUp' || k === 'k') { e.preventDefault(); goTo(activeIdx - 1); }
+      else if (k === 'Home') { e.preventDefault(); goTo(0); }
+      else if (k === 'End') { e.preventDefault(); goTo(reelEls.length - 1); }
+    });
+
+    // Keep the current photo perfectly aligned after rotation / browser bar changes / keyboard close.
+    var rt = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(rt);
+      rt = setTimeout(realign, 150);
+    });
+    document.addEventListener('focusout', function () { setTimeout(realign, 300); });
+  }
+
+  function showAlbumHint() {
+    try {
+      if (localStorage.getItem('mm_album_hint')) return;
+      localStorage.setItem('mm_album_hint', '1');
+    } catch (e) {}
+    var h = document.createElement('div');
+    h.className = 'reel-hint';
+    h.textContent = 'Swipe up for more \u00B7 double-tap to like \u2764\uFE0F';
+    document.body.appendChild(h);
+    setTimeout(function () { h.remove(); }, 3400);
+  }
+
+  var lastKb = 0;
+  function updateKb() {
+    var vv = window.visualViewport;
+    var kb = 0;
+    if (vv) kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty('--kb', kb + 'px');
+    
+    // Only trigger cleanup if the keyboard WAS open (lastKb > 0) and is now closed (kb === 0).
+    // This prevents the keyboard from immediately blurring right as the user taps the input.
+    if (kb === 0 && lastKb > 0) {
+      document.body.classList.remove('kb-open');
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
+        ae.blur();
+      }
+    }
+    lastKb = kb;
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateKb);
+    window.visualViewport.addEventListener('scroll', updateKb);
+  }
+  updateKb();
+  loadAlbum().then(showAlbumHint);
+  startAlbumData();
+})();
+</script>
+</body>
+</html>

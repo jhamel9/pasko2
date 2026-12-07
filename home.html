@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Monito Monita</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .posts { margin-top: 16px; }
+  .post-new { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+  .post-new .pn-btn { flex: 1; min-width: 0; height: 42px; padding: 0 16px; text-align: left; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .post-new .pn-btn:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .post { position: relative; margin-bottom: 12px; padding: 14px 14px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .p-head { display: flex; align-items: center; gap: 10px; }
+  .p-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .p-who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-more { margin-left: auto; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; }
+  .p-more:hover { background: var(--line); }
+  .p-menu { position: absolute; right: 10px; top: 54px; z-index: 5; min-width: 130px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 24px -8px rgba(0,0,0,.35); animation: fadeIn .12s ease; }
+  .p-menu button { display: block; width: 100%; padding: 10px 12px; text-align: left; border: 0; border-radius: 8px; background: none; font-size: 14px; }
+  .p-menu button:hover { background: var(--line); }
+  .p-menu .danger { color: var(--err); }
+  .p-body { padding: 12px 0 8px; }
+  .p-text, .p-q { white-space: pre-wrap; word-break: break-word; font-size: 16px; }
+  .p-q { margin-bottom: 10px; font-size: 17px; font-weight: 600; }
+  .p-opt { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin-bottom: 8px; padding: 6px 14px; text-align: left; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .p-opt .p-bar { position: absolute; left: 0; top: 0; bottom: 0; z-index: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); transition: width .35s cubic-bezier(.2,.7,.3,1); }
+  .p-opt > span { position: relative; z-index: 1; }
+  .p-opt.mine { border-color: var(--accent); }
+  .p-opt.mine .p-olbl { font-weight: 600; }
+  .p-olbl { word-break: break-word; }
+  .p-onum { flex: none; font-size: 13px; color: var(--muted); }
+  .p-foot { padding-bottom: 10px; font-size: 13px; color: var(--muted); }
+  .p-stats { display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: 13px; color: var(--muted); }
+  .p-ccount { padding: 4px 0; border: 0; background: none; font-size: 13px; color: var(--muted); }
+  .p-ccount:hover { text-decoration: underline; }
+  .p-acts { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0 -4px; border-top: 1px solid var(--line); }
+  .p-act { height: 42px; border: 0; border-radius: 10px; background: none; font-size: 14px; font-weight: 600; color: var(--muted); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .p-act:hover { background: var(--bg); }
+  .p-act.on { color: var(--accent); }
+  .p-picker { position: absolute; left: 0; bottom: 48px; z-index: 6; display: none; gap: 2px; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 10px 24px -8px rgba(0,0,0,.4); }
+  .p-picker.show { display: flex; animation: viewIn .15s ease; }
+  .p-picker button { padding: 4px 5px; border: 0; background: none; font-size: 26px; line-height: 1; transition: transform .12s ease; }
+  .p-picker button:hover, .p-picker button:active { transform: scale(1.3) translateY(-3px); }
+  .p-cmts { padding: 12px 0 8px; border-top: 1px solid var(--line); }
+  .p-c { display: flex; gap: 8px; margin-bottom: 10px; }
+  .pav.sm { width: 30px; height: 30px; font-size: 13px; }
+  .p-cb { min-width: 0; }
+  .p-cbub { display: inline-block; max-width: 100%; padding: 8px 12px; background: var(--bg); border-radius: 16px; white-space: pre-wrap; word-break: break-word; }
+  .p-cbub b { display: block; font-size: 13px; font-weight: 600; }
+  .p-cmeta { display: flex; gap: 10px; padding: 2px 8px 0; font-size: 12px; color: var(--muted); }
+  .p-cmeta button { padding: 0; border: 0; background: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .p-cform { display: flex; gap: 8px; align-items: center; }
+  .p-cform input { height: 40px; font-size: 15px; border-radius: 999px; }
+  .p-csend { flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 600; }
+  .p-empty { padding: 28px 0; text-align: center; }
+  .p-toast { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); z-index: 60; max-width: 90vw; padding: 8px 14px; transform: translateX(-50%); text-align: center; font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); pointer-events: none; }
+  .p-toast:empty { display: none; }
+  #pComposer .vtitle { margin-top: 30px; }
+  #pComposer textarea { width: 100%; height: 120px; padding: 12px 14px; resize: none; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  #pComposer #pOpts input { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="brand">Monito Monita</span>
+    <div class="who">
+      <span class="avatar" id="whoName"></span>
+      <button class="link" id="logoutBtn" type="button">Log out</button>
+    </div>
+  </header>
+  <p class="greet">Hi, <b id="greetName"></b></p>
+  <main>
+    <section class="cd-box" id="cdBox">
+      <p class="muted" id="cdLabel">Draw starts in</p>
+      <div class="cd" aria-live="off">
+        <div><b id="cdD">0</b><span>days</span></div>
+        <div><b id="cdH">00</b><span>hours</span></div>
+        <div><b id="cdM">00</b><span>minutes</span></div>
+        <div><b id="cdS">00</b><span>seconds</span></div>
+      </div>
+      <p class="muted small" id="drawWhen"></p>
+    </section>
+
+    <p id="drawReady" hidden style="text-align:center;padding:14px;background:var(--accent);color:var(--accent-ink);border-radius:12px;margin:12px 0;font-weight:600;cursor:pointer" onclick="location.href='draw.html'">The draw is done! Tap to see who you got &rarr;</p>
+    <p id="drawCancelled" hidden style="text-align:center;padding:14px;background:var(--line);border-radius:12px;margin:12px 0;color:var(--muted)">No draw this time - not enough people joined.</p>
+    <section class="posts" id="posts">
+      <div class="post-new">
+        <span class="pav" id="pnAv"></span>
+        <button class="pn-btn" id="postNew" type="button">Post an announcement or poll...</button>
+      </div>
+      <div id="postFeed"></div>
+      <p class="muted small p-empty" id="postEmpty" hidden>No posts yet. Be the first to post.</p>
+    </section>
+
+
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <button type="button" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" data-tab="people">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.3c2.2.6 3.5 2.6 3.5 5.7"/></svg>
+      <span>People</span>
+    </button>
+    <button type="button" data-tab="draw">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v8a1 1 0 001 1h12a1 1 0 001-1v-8"/><path d="M7.5 8a2.5 2.5 0 010-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 010 5"/></svg>
+      <span>Draw</span>
+    </button>
+    <button type="button" data-tab="album">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg>
+      <span>Album</span>
+    </button>
+    <button type="button" data-tab="interact">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 011 1v9l-6 6H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M14 20v-5a1 1 0 011-1h5"/></svg>
+      <span>Interact</span>
+    </button>
+  </nav>
+  <div class="sheet" id="pComposer" hidden>
+    <div class="sheet-card">
+      <button class="x-close" id="pClose" type="button" aria-label="Close">&times;</button>
+      <h2 class="vtitle" id="pTitle">Create post</h2>
+      <div class="seg" id="pSeg" role="tablist" style="margin-top:14px">
+        <button id="pTabAnn" role="tab" aria-selected="true" type="button">Announcement</button>
+        <button id="pTabPoll" role="tab" aria-selected="false" type="button">Poll</button>
+      </div>
+      <div class="field">
+        <label for="pText" id="pTextLbl">Announcement</label>
+        <textarea id="pText" maxlength="500" placeholder="Share something with everyone..."></textarea>
+      </div>
+      <div class="field" id="pOptsField" hidden>
+        <label>Options (2 to 6)</label>
+        <div id="pOpts"></div>
+        <button class="link" id="pAddOpt" type="button">+ Add option</button>
+      </div>
+      <p class="err" id="pErr" role="alert"></p>
+      <button class="primary" id="pSubmit" type="button">Post</button>
+    </div>
+  </div>
+  <p class="p-toast" id="postToast" role="status"></p>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  if (!requireAuth()) return;
+  setupTabbar('home');
+
+  $('whoName').textContent = session.u.charAt(0).toUpperCase();
+  $('whoName').title = session.u;
+  $('greetName').textContent = session.u;
+  $('logoutBtn').addEventListener('click', apiLogout);
+
+  function renderCountdown(ms) {
+    if (!state || state.status !== 'open') return;
+    if (ms <= 0) {
+      $('cdLabel').textContent = 'Drawing now...';
+      $('cdD').textContent = '0'; $('cdH').textContent = '00'; $('cdM').textContent = '00'; $('cdS').textContent = '00';
+      return;
+    }
+    $('cdLabel').textContent = 'Draw starts in';
+    var s = Math.floor(ms / 1000);
+    $('cdD').textContent = String(Math.floor(s / 86400));
+    $('cdH').textContent = pad(Math.floor((s % 86400) / 3600));
+    $('cdM').textContent = pad(Math.floor((s % 3600) / 60));
+    $('cdS').textContent = pad(s % 60);
+  }
+
+  function renderHome(s) {
+    var open = s.status === 'open';
+    $('cdBox').hidden = !open;
+    $('drawReady').hidden = s.status !== 'drawn';
+    $('drawCancelled').hidden = s.status !== 'cancelled';
+    $('drawWhen').textContent = fmtDate(s.drawAt);
+    renderCountdown(s.drawAt - (Date.now() + offset));
+  }
+
+  /* ---------- posts: announcements + polls ---------- */
+  var REACTS = ['\uD83D\uDC4D', '\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDE2E', '\uD83D\uDE22', '\uD83D\uDE21'];
+  var REACT_NAMES = ['Like', 'Love', 'Haha', 'Wow', 'Sad', 'Angry'];
+  var postsData = { posts: [], reactions: {}, comments: [], votes: {}, me: '' };
+  var postsLoaded = false;
+  var postEls = {};
+  var openCmts = {};
+  var drafts = {};
+  var postsTimer = null;
+  var pendingWrites = 0;
+  var composerMode = 'announcement';
+  var editingId = null;
+  var posting = false;
+  var toastTimer = null;
+
+  $('pnAv').textContent = session.u.charAt(0).toUpperCase();
+
+  function mk(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function ptoast(msg) {
+    var t = $('postToast');
+    t.textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.textContent = ''; }, 4000);
+  }
+  function ago(ms) {
+    var s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 60) return 'just now';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + 'm';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + 'h';
+    var d = Math.floor(h / 24);
+    if (d < 7) return d + 'd';
+    return fmtDate(ms).replace(' (Philippine time)', '');
+  }
+  function commentsFor(id) {
+    return postsData.comments.filter(function (c) { return c.p === id; })
+      .sort(function (a, b) { return a.d - b.d; });
+  }
+  function closePops() {
+    Array.prototype.forEach.call(document.querySelectorAll('.p-menu'), function (m) { m.hidden = true; });
+    Array.prototype.forEach.call(document.querySelectorAll('.p-picker.show'), function (m) { m.classList.remove('show'); });
+  }
+  document.addEventListener('click', closePops);
+
+  /* Writes go straight to the server; reads pause while a write is in flight. */
+  function write(fn, c, d) {
+    pendingWrites++;
+    return run(fn, session.u, session.t, c, d).then(function (r) {
+      if (!r.ok) {
+        if (r.auth) { leaveLocal('Please log in again.'); return r; }
+        ptoast(r.error || 'Something went wrong.');
+      }
+      return r;
+    }).catch(function () {
+      ptoast('Cannot reach the server.');
+      return { ok: false };
+    }).then(function (r) {
+      pendingWrites--;
+      if (!pendingWrites) pullPosts();
+      return r;
+    });
+  }
+
+  function react(id, emoji) {
+    var r = postsData.reactions[id] || (postsData.reactions[id] = { counts: {}, mine: '' });
+    if (r.mine) {
+      r.counts[r.mine] = Math.max(0, (r.counts[r.mine] || 0) - 1);
+      if (!r.counts[r.mine]) delete r.counts[r.mine];
+    }
+    r.mine = emoji;
+    if (emoji) r.counts[emoji] = (r.counts[emoji] || 0) + 1;
+    renderPosts();
+    write('api_postreact', id, emoji);
+  }
+
+  function vote(p, idx) {
+    var v = postsData.votes[p.i] || (postsData.votes[p.i] = {
+      counts: p.o.map(function () { return 0; }), mine: -1
+    });
+    if (v.mine >= 0) v.counts[v.mine] = Math.max(0, (v.counts[v.mine] || 0) - 1);
+    var next = v.mine === idx ? -1 : idx;
+    if (next >= 0) v.counts[next] = (v.counts[next] || 0) + 1;
+    v.mine = next;
+    renderPosts();
+    write('api_postvote', p.i, next >= 0 ? next : '');
+  }
+
+  function deletePost(p) {
+    if (!window.confirm('Delete this ' + (p.ty === 'poll' ? 'poll' : 'announcement') + '?')) return;
+    postsData.posts = postsData.posts.filter(function (x) { return x.i !== p.i; });
+    renderPosts();
+    write('api_postdel', p.i);
+  }
+
+  function sendComment(p, inp, btn) {
+    var text = (inp.value || '').trim();
+    if (!text) return;
+    var tmp = 'tmp_' + Date.now().toString(36);
+    postsData.comments.push({ i: tmp, p: p.i, u: session.u, t: text, d: Date.now(), k: true });
+    drafts[p.i] = '';
+    inp.value = '';
+    renderPosts();
+    write('api_postcomment', p.i, text);
+  }
+
+  function deleteComment(c) {
+    postsData.comments = postsData.comments.filter(function (x) { return x.i !== c.i; });
+    renderPosts();
+    write('api_postcommentdel', c.i);
+  }
+
+  function buildPost(p) {
+    var card = mk('article', 'post');
+
+    var head = mk('div', 'p-head');
+    head.appendChild(mk('span', 'pav', String(p.u || '?').charAt(0).toUpperCase()));
+    var who = mk('div', 'p-who');
+    who.appendChild(mk('b', null, p.u));
+    who.appendChild(mk('span', 'muted small',
+      ago(p.d) + ' \u00B7 ' + (p.ty === 'poll' ? 'Poll' : 'Announcement') + (p.ed ? ' \u00B7 edited' : '')));
+    head.appendChild(who);
+
+    if (p.k) {
+      var more = mk('button', 'p-more', '\u22EF');
+      more.type = 'button';
+      more.setAttribute('aria-label', 'Post options');
+      var menu = mk('div', 'p-menu');
+      menu.hidden = true;
+      var eb = mk('button', null, 'Edit');
+      eb.type = 'button';
+      var db = mk('button', 'danger', 'Delete');
+      db.type = 'button';
+      menu.appendChild(eb);
+      menu.appendChild(db);
+      more.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var wasHidden = menu.hidden;
+        closePops();
+        menu.hidden = !wasHidden;
+      });
+      menu.addEventListener('click', function (e) { e.stopPropagation(); });
+      eb.addEventListener('click', function () { closePops(); openComposer(p); });
+      db.addEventListener('click', function () { closePops(); deletePost(p); });
+      head.appendChild(more);
+      card.appendChild(head);
+      card.appendChild(menu);
+    } else {
+      card.appendChild(head);
+    }
+
+    var body = mk('div', 'p-body');
+    if (p.ty === 'poll') {
+      body.appendChild(mk('p', 'p-q', p.t));
+      var v = postsData.votes[p.i] || { counts: [], mine: -1 };
+      var total = 0;
+      p.o.forEach(function (x, i) { total += v.counts[i] || 0; });
+      p.o.forEach(function (label, i) {
+        var c = v.counts[i] || 0;
+        var pct = total ? Math.round(c * 100 / total) : 0;
+        var b = mk('button', 'p-opt' + (v.mine === i ? ' mine' : ''));
+        b.type = 'button';
+        var bar = mk('i', 'p-bar');
+        bar.style.width = pct + '%';
+        b.appendChild(bar);
+        b.appendChild(mk('span', 'p-olbl', (v.mine === i ? '\u2713 ' : '') + label));
+        b.appendChild(mk('span', 'p-onum', total ? (c + ' \u00B7 ' + pct + '%') : '0'));
+        b.addEventListener('click', function () { vote(p, i); });
+        body.appendChild(b);
+      });
+      body.appendChild(mk('p', 'p-foot',
+        total + (total === 1 ? ' vote' : ' votes') + (v.mine >= 0 ? ' \u00B7 tap your choice again to undo' : '')));
+      card.appendChild(body);
+      return card;
+    }
+    body.appendChild(mk('p', 'p-text', p.t));
+    card.appendChild(body);
+
+    /* reactions + comments (announcements) */
+    var r = postsData.reactions[p.i] || { counts: {}, mine: '' };
+    var list = commentsFor(p.i);
+    var isOpen = !!openCmts[p.i];
+
+    var stats = mk('div', 'p-stats');
+    var keys = Object.keys(r.counts).sort(function (a, b) { return r.counts[b] - r.counts[a]; });
+    var rtotal = 0;
+    keys.forEach(function (k) { rtotal += r.counts[k]; });
+    stats.appendChild(mk('span', 'p-rsum', rtotal ? (keys.slice(0, 3).join('') + ' ' + rtotal) : ''));
+    var cc = mk('button', 'p-ccount',
+      list.length ? (list.length + (list.length === 1 ? ' comment' : ' comments')) : '');
+    cc.type = 'button';
+    cc.addEventListener('click', function () { openCmts[p.i] = !openCmts[p.i]; renderPosts(true); });
+    stats.appendChild(cc);
+    card.appendChild(stats);
+
+    var acts = mk('div', 'p-acts');
+    var mineIdx = REACTS.indexOf(r.mine);
+    var like = mk('button', 'p-act' + (r.mine ? ' on' : ''),
+      r.mine ? (r.mine + ' ' + REACT_NAMES[mineIdx]) : (REACTS[0] + ' Like'));
+    like.type = 'button';
+    var picker = mk('div', 'p-picker');
+    REACTS.forEach(function (em, i) {
+      var pb = mk('button', null, em);
+      pb.type = 'button';
+      pb.setAttribute('aria-label', REACT_NAMES[i]);
+      pb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        picker.classList.remove('show');
+        react(p.i, r.mine === em ? '' : em);
+      });
+      picker.appendChild(pb);
+    });
+    var lpTimer = null, lpFired = false;
+    like.addEventListener('pointerdown', function () {
+      lpFired = false;
+      clearTimeout(lpTimer);
+      lpTimer = setTimeout(function () {
+        lpFired = true;
+        closePops();
+        picker.classList.add('show');
+      }, 420);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      like.addEventListener(ev, function () { clearTimeout(lpTimer); });
+    });
+    like.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    like.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (lpFired) { lpFired = false; return; }
+      closePops();
+      react(p.i, r.mine ? '' : REACTS[0]);
+    });
+    acts.appendChild(like);
+
+    var cb = mk('button', 'p-act', '\uD83D\uDCAC Comment');
+    cb.type = 'button';
+    cb.addEventListener('click', function () { openCmts[p.i] = !openCmts[p.i]; renderPosts(true); });
+    acts.appendChild(cb);
+    acts.appendChild(picker);
+    card.appendChild(acts);
+
+    if (isOpen) {
+      var cs = mk('div', 'p-cmts');
+      list.forEach(function (c) {
+        var row = mk('div', 'p-c');
+        row.appendChild(mk('span', 'pav sm', String(c.u || '?').charAt(0).toUpperCase()));
+        var cbox = mk('div', 'p-cb');
+        var bub = mk('div', 'p-cbub');
+        bub.appendChild(mk('b', null, c.u));
+        bub.appendChild(document.createTextNode(c.t));
+        cbox.appendChild(bub);
+        var meta = mk('div', 'p-cmeta');
+        meta.appendChild(mk('span', null, ago(c.d)));
+        if (c.k && String(c.i).indexOf('tmp_') !== 0) {
+          var dl = mk('button', null, 'Delete');
+          dl.type = 'button';
+          dl.addEventListener('click', function () { deleteComment(c); });
+          meta.appendChild(dl);
+        }
+        cbox.appendChild(meta);
+        row.appendChild(cbox);
+        cs.appendChild(row);
+      });
+      var form = mk('form', 'p-cform');
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.maxLength = 300;
+      inp.placeholder = 'Write a comment...';
+      inp.autocomplete = 'off';
+      inp.setAttribute('enterkeyhint', 'send');
+      inp.value = drafts[p.i] || '';
+      inp.addEventListener('input', function () { drafts[p.i] = inp.value; });
+      var send = mk('button', 'p-csend', 'Send');
+      send.type = 'submit';
+      form.appendChild(inp);
+      form.appendChild(send);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        sendComment(p, inp, send);
+      });
+      cs.appendChild(form);
+      card.appendChild(cs);
+    }
+    return card;
+  }
+
+  function renderPosts(force) {
+    var feed = $('postFeed');
+    var list = postsData.posts.slice().sort(function (a, b) { return b.d - a.d; });
+    var seen = {};
+    list.forEach(function (p, idx) {
+      seen[p.i] = true;
+      var sig = JSON.stringify([p, postsData.reactions[p.i] || null, postsData.votes[p.i] || null,
+                                commentsFor(p.i), !!openCmts[p.i]]);
+      var it = postEls[p.i];
+      if (!it || it.sig !== sig) {
+        var ae = document.activeElement;
+        var typing = !force && it && ae && ae.tagName === 'INPUT' && it.el.contains(ae) && ae.value;
+        if (!typing) {
+          var el = buildPost(p);
+          if (it && it.el.parentNode) it.el.parentNode.replaceChild(el, it.el);
+          it = postEls[p.i] = { el: el, sig: sig };
+        }
+      }
+      if (feed.children[idx] !== it.el) feed.insertBefore(it.el, feed.children[idx] || null);
+    });
+    Object.keys(postEls).forEach(function (id) {
+      if (!seen[id]) { postEls[id].el.remove(); delete postEls[id]; }
+    });
+    $('postEmpty').hidden = list.length > 0 || !postsLoaded;
+  }
+
+  async function pullPosts(force) {
+    if (!session) return;
+    if (pendingWrites > 0 && !force) return;
+    try {
+      var r = await run('api_posts', session.u, session.t);
+      if (!r.ok) {
+        if (r.auth) leaveLocal('Please log in again.');
+        return;
+      }
+      if (pendingWrites > 0 && !force) return;
+      postsData = {
+        posts: r.posts || [], reactions: r.reactions || {}, comments: r.comments || [],
+        votes: r.votes || {}, me: r.me || ''
+      };
+      postsLoaded = true;
+      try { localStorage.setItem('mm_posts_cache', JSON.stringify({ u: session.u, d: postsData })); } catch (e) {}
+      renderPosts();
+    } catch (e) {}
+  }
+
+  function startPosts() {
+    try {
+      var cc = JSON.parse(localStorage.getItem('mm_posts_cache') || 'null');
+      if (cc && cc.u === session.u && cc.d && Array.isArray(cc.d.posts)) {
+        postsData = cc.d;
+        postsLoaded = true;
+        renderPosts();
+      }
+    } catch (e) {}
+    pullPosts();
+    postsTimer = setInterval(function () {
+      if (document.visibilityState === 'visible') pullPosts();
+    }, 15000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') pullPosts();
+    });
+  }
+
+  /* ---------- composer (create + edit) ---------- */
+  function setComposerMode(m) {
+    composerMode = m;
+    $('pTabAnn').setAttribute('aria-selected', String(m === 'announcement'));
+    $('pTabPoll').setAttribute('aria-selected', String(m === 'poll'));
+    $('pOptsField').hidden = m !== 'poll';
+    $('pTextLbl').textContent = m === 'poll' ? 'Question' : 'Announcement';
+    $('pText').maxLength = m === 'poll' ? 200 : 500;
+    $('pText').placeholder = m === 'poll' ? 'Ask a question...' : 'Share something with everyone...';
+  }
+  function addOptInput(val) {
+    if ($('pOpts').children.length >= 6) return;
+    var inp = document.createElement('input');
+    inp.maxLength = 60;
+    inp.placeholder = 'Option ' + ($('pOpts').children.length + 1);
+    inp.autocomplete = 'off';
+    inp.value = val || '';
+    $('pOpts').appendChild(inp);
+  }
+  function openComposer(p) {
+    editingId = p ? p.i : null;
+    $('pErr').textContent = '';
+    $('pOpts').textContent = '';
+    $('pText').value = p ? p.t : '';
+    $('pSeg').hidden = !!p;
+    $('pTitle').textContent = p ? (p.ty === 'poll' ? 'Edit poll' : 'Edit announcement') : 'Create post';
+    $('pSubmit').textContent = p ? 'Save changes' : 'Post';
+    $('pAddOpt').hidden = false;
+    if (p) {
+      setComposerMode(p.ty);
+      if (p.ty === 'poll') {
+        var v = postsData.votes[p.i] || { counts: [] };
+        var total = 0;
+        p.o.forEach(function (x, i) { total += v.counts[i] || 0; });
+        if (total === 0) { p.o.forEach(addOptInput); }
+        else { $('pOptsField').hidden = true; }
+      }
+    } else {
+      setComposerMode('announcement');
+      addOptInput(); addOptInput();
+    }
+    $('pComposer').hidden = false;
+  }
+  function closeComposer() { if (posting) return; $('pComposer').hidden = true; }
+
+  async function submitPost() {
+    if (posting) return;
+    var text = $('pText').value.trim();
+    var opts = Array.prototype.map.call($('pOpts').querySelectorAll('input'), function (i) { return i.value.trim(); })
+      .filter(function (x) { return x; });
+    var optsShown = !$('pOptsField').hidden;
+    if (!text) { $('pErr').textContent = composerMode === 'poll' ? 'Write a question.' : 'Write something first.'; return; }
+    if (composerMode === 'poll' && optsShown && opts.length < 2) { $('pErr').textContent = 'Add at least 2 options.'; return; }
+    $('pErr').textContent = '';
+    posting = true;
+    var btn = $('pSubmit');
+    var label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Posting...';
+    try {
+      var r;
+      if (editingId) {
+        r = await run('api_postedit', session.u, session.t, editingId,
+          { t: text, o: (composerMode === 'poll' && optsShown) ? opts : null });
+      } else {
+        r = await run('api_postcreate', session.u, session.t,
+          { ty: composerMode, t: text, o: composerMode === 'poll' ? opts : [] });
+      }
+      if (!r.ok) {
+        if (r.auth) { leaveLocal('Please log in again.'); return; }
+        $('pErr').textContent = r.error || 'Could not post.';
+        return;
+      }
+      $('pComposer').hidden = true;
+      await pullPosts(true);
+    } catch (e) {
+      $('pErr').textContent = 'Cannot reach the server. Try again.';
+    } finally {
+      posting = false;
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
+  $('postNew').addEventListener('click', function () { openComposer(null); });
+  $('pClose').addEventListener('click', closeComposer);
+  $('pComposer').addEventListener('click', function (e) { if (e.target === this) closeComposer(); });
+  $('pTabAnn').addEventListener('click', function () { setComposerMode('announcement'); });
+  $('pTabPoll').addEventListener('click', function () {
+    setComposerMode('poll');
+    if (!$('pOpts').children.length) { addOptInput(); addOptInput(); }
+  });
+  $('pAddOpt').addEventListener('click', function () { addOptInput(); });
+  $('pSubmit').addEventListener('click', submitPost);
+
+  startPosts();
+  if (state) renderHome(state);
+  startPing(renderHome);
+
+  setInterval(function () {
+    if (!state || !session) return;
+    var ms = state.drawAt - (Date.now() + offset);
+    renderCountdown(ms);
+  }, 250);
+})();
+</script>
+</body>
+</html>

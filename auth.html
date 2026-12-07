@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Monito Monita - Log in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <main>
+    <h1>Join the draw</h1>
+    <p class="muted">Sign up with a username and a 4-digit PIN. Names are drawn on <span id="authDate">the draw date</span>.</p>
+
+    <div class="seg" role="tablist">
+      <button id="tabLogin" role="tab" aria-selected="true" type="button">Log in</button>
+      <button id="tabSignup" role="tab" aria-selected="false" type="button">Sign up</button>
+    </div>
+
+    <div class="field">
+      <label for="user">Username</label>
+      <input id="user" maxlength="20" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="pin">4-digit PIN</label>
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password">
+    </div>
+    <div class="field" id="genderField" hidden>
+      <label for="gender">Gender</label>
+      <select id="gender">
+        <option value="">Choose one</option>
+        <option>Male</option>
+        <option>Female</option>
+        <option>Other</option>
+      </select>
+    </div>
+    <div class="field" id="wishField" hidden>
+      <label for="wish1">Your wish list (3 items)</label>
+      <input id="wish1" maxlength="80" placeholder="Wish 1" autocomplete="off" style="margin-bottom:8px">
+      <input id="wish2" maxlength="80" placeholder="Wish 2" autocomplete="off" style="margin-bottom:8px">
+      <input id="wish3" maxlength="80" placeholder="Wish 3" autocomplete="off">
+    </div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="primary" id="go" type="button">Log in</button>
+    <p style="text-align:center;margin-top:18px"><a class="link" href="index.html">&larr; Back to home</a></p>
+  </main>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  if (session && session.u && session.t) { location.replace('home.html'); return; }
+
+  var mode = 'login';
+
+  function setMode(m) {
+    mode = m;
+    $('tabLogin').setAttribute('aria-selected', String(m === 'login'));
+    $('tabSignup').setAttribute('aria-selected', String(m === 'signup'));
+    $('go').textContent = m === 'login' ? 'Log in' : 'Sign up';
+    $('genderField').hidden = m === 'login';
+    $('wishField').hidden = m === 'login';
+    $('pin').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    showErr('');
+  }
+  function showErr(t) { $('err').textContent = t || ''; }
+
+  async function submit() {
+    var u = $('user').value.trim();
+    var p = $('pin').value;
+    if (!u) { showErr('Enter a username.'); return; }
+    if (!/^\d{4}$/.test(p)) { showErr('PIN must be exactly 4 digits.'); return; }
+    var g = $('gender').value;
+    if (mode === 'signup' && !g) { showErr('Choose a gender.'); return; }
+    var wishes = [$('wish1').value.trim(), $('wish2').value.trim(), $('wish3').value.trim()];
+    if (mode === 'signup' && wishes.some(function (w) { return !w; })) { showErr('Fill in all 3 wishes.'); return; }
+    showErr('');
+    $('go').disabled = true;
+    $('go').textContent = 'Please wait...';
+    try {
+      var r = await run(mode === 'login' ? 'api_login' : 'api_signup', u, p, g, wishes);
+      if (!r.ok) { showErr(r.error); return; }
+      var s = { u: r.u, t: r.t };
+      store.set(s);
+      $('pin').value = '';
+      location.replace('home.html');
+    } catch (e) {
+      showErr('Cannot reach the server. Check your connection.');
+    } finally {
+      $('go').disabled = false;
+      $('go').textContent = mode === 'login' ? 'Log in' : 'Sign up';
+    }
+  }
+
+  function loadInfo() {
+    fetch(API_URL).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.drawAt) $('authDate').textContent = fmtDate(j.drawAt).replace(' (Philippine time)', '');
+    }).catch(function () {});
+  }
+
+  $('tabLogin').addEventListener('click', function () { setMode('login'); });
+  $('tabSignup').addEventListener('click', function () { setMode('signup'); });
+  $('go').addEventListener('click', submit);
+  $('pin').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+  [$('user'), $('pin'), $('wish1'), $('wish2'), $('wish3')].forEach(function (el) {
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+  });
+
+  loadInfo();
+  setMode(/[?&]mode=signup/.test(location.search) ? 'signup' : 'login');
+})();
+</script>
+</body>
+</html>

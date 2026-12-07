@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Monito Monita - People</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <main>
+    <h2 class="vtitle">Who's in</h2>
+    <ul id="people"></ul>
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <button type="button" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" data-tab="people">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.3c2.2.6 3.5 2.6 3.5 5.7"/></svg>
+      <span>People</span>
+    </button>
+    <button type="button" data-tab="draw">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v8a1 1 0 001 1h12a1 1 0 001-1v-8"/><path d="M7.5 8a2.5 2.5 0 010-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 010 5"/></svg>
+      <span>Draw</span>
+    </button>
+    <button type="button" data-tab="album">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg>
+      <span>Album</span>
+    </button>
+    <button type="button" data-tab="interact">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 011 1v9l-6 6H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M14 20v-5a1 1 0 011-1h5"/></svg>
+      <span>Interact</span>
+    </button>
+  </nav>
+</div>
+<script src="common.js"></script>
+<script>
+(function () {
+  if (!requireAuth()) return;
+  setupTabbar('people');
+
+  var lastListKey = '';
+
+  function renderPeople(s) {
+    var key = JSON.stringify(s.users);
+    if (key === lastListKey) return;
+    lastListKey = key;
+    var ul = $('people');
+    var ttl = document.querySelector('.vtitle');
+    if (ttl) ttl.textContent = "Who's in (" + s.users.length + ")";
+    ul.textContent = '';
+    s.users.forEach(function (u) {
+      var li = document.createElement('li');
+      var av = document.createElement('span');
+      av.className = 'pav';
+      av.textContent = String(u.n || '?').charAt(0).toUpperCase();
+      var d = document.createElement('span');
+      d.className = 'dot' + (u.on ? ' on' : '');
+      var n = document.createElement('span');
+      n.textContent = u.n;
+      av.appendChild(d); li.appendChild(av); li.appendChild(n);
+      if (u.g) { var g = document.createElement('span'); g.className = 'g'; g.textContent = u.g; li.appendChild(g); }
+      if (u.me) { var y = document.createElement('span'); y.className = 'you'; y.textContent = 'you'; li.appendChild(y); }
+      var st = document.createElement('span');
+      st.className = 'state';
+      st.textContent = u.on ? 'online' : 'offline';
+      li.appendChild(st);
+      ul.appendChild(li);
+    });
+  }
+
+  if (state) renderPeople(state);
+  startPing(renderPeople);
+})();
+</script>
+</body>
+</html>
