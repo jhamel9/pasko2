@@ -98,6 +98,7 @@
   var firstPaint = true;
   var pendingDel = {};
   var tmpCancelled = {};
+  var linkNote = new URLSearchParams(location.search).get('note');
 
   function toast(msg) {
     var el = $('noteMsg');
@@ -237,6 +238,11 @@
     $('noteMsg').textContent = '';
     clearSkeleton();
     firstPaint = false;
+    if (linkNote && notesMap[linkNote]) {
+      openNote(notesMap[linkNote].n);
+      linkNote = null;
+      history.replaceState(null, '', 'interact.html');
+    }
     try { localStorage.setItem('mm_notes_cache', JSON.stringify({ u: session.u, list: list })); } catch (e) {}
   }
 
