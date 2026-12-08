@@ -11,6 +11,9 @@
 <link rel="stylesheet" href="styles.css">
 <style>
   .posts { margin-top: 16px; }
+  .post.linked { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+  .gear { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .gear:hover { border-color: var(--accent); color: var(--accent); }
   .post-new { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
   .post-new .pn-btn { flex: 1; min-width: 0; height: 42px; padding: 0 16px; text-align: left; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .post-new .pn-btn:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
@@ -38,6 +41,15 @@
   .p-stats { display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: 13px; color: var(--muted); }
   .p-ccount { padding: 4px 0; border: 0; background: none; font-size: 13px; color: var(--muted); }
   .p-ccount:hover { text-decoration: underline; }
+  button.p-rsum { padding: 4px 0; border: 0; background: none; font-size: 13px; color: var(--muted); }
+  button.p-rsum:hover { text-decoration: underline; }
+  .rx-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .rx-tabs button { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: none; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .rx-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .rx-list { height: 46vh; overflow-y: auto; overscroll-behavior: contain; padding-top: 6px; }
+  .rx-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .rx-badge { position: absolute; right: -5px; bottom: -4px; font-size: 15px; line-height: 1; }
+  .rx-name { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .p-acts { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0 -4px; border-top: 1px solid var(--line); }
   .p-act { height: 42px; border: 0; border-radius: 10px; background: none; font-size: 14px; font-weight: 600; color: var(--muted); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   .p-act:hover { background: var(--bg); }
@@ -69,10 +81,9 @@
 <div class="wrap">
   <header>
     <span class="brand">Monito Monita</span>
-    <div class="who">
-      <span class="avatar" id="whoName"></span>
-      <button class="link" id="logoutBtn" type="button">Log out</button>
-    </div>
+    <a class="gear" href="settings.html" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg>
+    </a>
   </header>
   <p class="greet">Hi, <b id="greetName"></b></p>
   <main>
@@ -144,6 +155,14 @@
       <button class="primary" id="pSubmit" type="button">Post</button>
     </div>
   </div>
+  <div class="sheet" id="rxSheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="rxTitle">
+      <button class="x-close" id="rxClose" type="button" aria-label="Close">&times;</button>
+      <h2 class="vtitle" id="rxTitle">Reactions</h2>
+      <div class="rx-tabs" id="rxTabs" role="tablist"></div>
+      <div class="rx-list" id="rxList"></div>
+    </div>
+  </div>
   <p class="p-toast" id="postToast" role="status"></p>
 </div>
 <script src="common.js"></script>
@@ -152,10 +171,7 @@
   if (!requireAuth()) return;
   setupTabbar('home');
 
-  $('whoName').textContent = session.u.charAt(0).toUpperCase();
-  $('whoName').title = session.u;
   $('greetName').textContent = session.u;
-  $('logoutBtn').addEventListener('click', apiLogout);
 
   function renderCountdown(ms) {
     if (!state || state.status !== 'open') return;
@@ -188,6 +204,9 @@
   var postsLoaded = false;
   var postEls = {};
   var openCmts = {};
+  var linkQuery = new URLSearchParams(location.search);
+  var linkPost = linkQuery.get('post');
+  if (linkPost && linkQuery.get('c')) openCmts[linkPost] = true;
   var drafts = {};
   var postsTimer = null;
   var pendingWrites = 0;
@@ -258,6 +277,8 @@
     }
     r.mine = emoji;
     if (emoji) r.counts[emoji] = (r.counts[emoji] || 0) + 1;
+    r.who = (r.who || []).filter(function (w) { return !w.k; });
+    if (emoji) r.who.push({ u: session.u, e: emoji, k: true });
     renderPosts();
     write('api_postreact', id, emoji);
   }
@@ -298,6 +319,75 @@
     write('api_postcommentdel', c.i);
   }
 
+  /* ---------- who reacted ---------- */
+  var rxPostId = null;
+  var rxFilter = '';
+  var rxSig = '';
+
+  function openReactors(id) {
+    closePops();
+    rxPostId = id;
+    rxFilter = '';
+    rxSig = '';
+    $('rxSheet').hidden = false;
+    renderReactors();
+    $('rxList').scrollTop = 0;
+  }
+
+  function closeReactors() {
+    rxPostId = null;
+    $('rxSheet').hidden = true;
+  }
+
+  function renderReactors() {
+    if (!rxPostId) return;
+    var r = postsData.reactions[rxPostId] || { counts: {} };
+    var keys = Object.keys(r.counts).sort(function (a, b) { return r.counts[b] - r.counts[a]; });
+    var total = 0;
+    keys.forEach(function (k) { total += r.counts[k]; });
+    var exists = postsData.posts.some(function (p) { return p.i === rxPostId; });
+    if (!exists || !total) { closeReactors(); return; }
+    if (rxFilter && !r.counts[rxFilter]) rxFilter = '';
+
+    var who = (r.who || []).slice().sort(function (a, b) {
+      if (a.k !== b.k) return a.k ? -1 : 1;
+      return String(a.u).localeCompare(String(b.u));
+    });
+    var sig = JSON.stringify([rxFilter, r.counts, who]);
+    if (sig === rxSig) return;
+    rxSig = sig;
+
+    var tabs = $('rxTabs');
+    tabs.textContent = '';
+    [''].concat(keys).forEach(function (em) {
+      var t = mk('button', null, em ? (em + ' ' + r.counts[em]) : ('All ' + total));
+      t.type = 'button';
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(rxFilter === em));
+      t.addEventListener('click', function () {
+        rxFilter = em;
+        renderReactors();
+        $('rxList').scrollTop = 0;
+      });
+      tabs.appendChild(t);
+    });
+
+    var box = $('rxList');
+    box.textContent = '';
+    var shown = who.filter(function (w) { return !rxFilter || w.e === rxFilter; });
+    if (!shown.length) {
+      box.appendChild(mk('p', 'muted small p-empty', 'Names are not available yet. The server needs an update.'));
+      return;
+    }
+    shown.forEach(function (w) {
+      var row = mk('div', 'rx-row');
+      var av = mk('span', 'pav', String(w.u || '?').charAt(0).toUpperCase());
+      av.appendChild(mk('span', 'rx-badge', w.e));
+      row.appendChild(av);
+      row.appendChild(mk('span', 'rx-name', w.k ? (w.u + ' (you)') : w.u));
+      box.appendChild(row);
+    });
+  }
   function buildPost(p) {
     var card = mk('article', 'post');
 
@@ -373,7 +463,16 @@
     var keys = Object.keys(r.counts).sort(function (a, b) { return r.counts[b] - r.counts[a]; });
     var rtotal = 0;
     keys.forEach(function (k) { rtotal += r.counts[k]; });
-    stats.appendChild(mk('span', 'p-rsum', rtotal ? (keys.slice(0, 3).join('') + ' ' + rtotal) : ''));
+    var rsum = mk(rtotal ? 'button' : 'span', 'p-rsum', rtotal ? (keys.slice(0, 3).join('') + ' ' + rtotal) : '');
+    if (rtotal) {
+      rsum.type = 'button';
+      rsum.setAttribute('aria-label', 'See who reacted (' + rtotal + ')');
+      rsum.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openReactors(p.i);
+      });
+    }
+    stats.appendChild(rsum);
     var cc = mk('button', 'p-ccount',
       list.length ? (list.length + (list.length === 1 ? ' comment' : ' comments')) : '');
     cc.type = 'button';
@@ -472,6 +571,18 @@
     return card;
   }
 
+  /* Scrolls to the post opened from the activity log. */
+  function focusLinked() {
+    if (!linkPost || !postEls[linkPost]) return;
+    var id = linkPost;
+    linkPost = null;
+    history.replaceState(null, '', 'home.html');
+    setTimeout(function () {
+      if (!postEls[id]) return;
+      postEls[id].el.scrollIntoView({ block: 'center' });
+      postEls[id].el.classList.add('linked');
+    }, 150);
+  }
   function renderPosts(force) {
     var feed = $('postFeed');
     var list = postsData.posts.slice().sort(function (a, b) { return b.d - a.d; });
@@ -496,6 +607,8 @@
       if (!seen[id]) { postEls[id].el.remove(); delete postEls[id]; }
     });
     $('postEmpty').hidden = list.length > 0 || !postsLoaded;
+    focusLinked();
+    renderReactors();
   }
 
   async function pullPosts(force) {
@@ -630,6 +743,9 @@
   });
   $('pAddOpt').addEventListener('click', function () { addOptInput(); });
   $('pSubmit').addEventListener('click', submitPost);
+  $('rxClose').addEventListener('click', closeReactors);
+  $('rxSheet').addEventListener('click', function (e) { if (e.target === this) closeReactors(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeReactors(); });
 
   startPosts();
   if (state) renderHome(state);
