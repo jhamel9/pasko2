@@ -7,34 +7,31 @@
 <title>Monito Monita - Draw</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Inter:wght@400;600;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<style>
+  html body.page-draw { overflow: hidden; overscroll-behavior: none; }
+  html body.page-draw .wrap { max-width: none; width: 100%; padding: 0; min-height: 100dvh; }
+  html body.page-draw main { animation: none; }
+  #machine { position: fixed; top: 0; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 1; touch-action: none; }
+  #machine canvas { display: block; }
+  #drawInfo { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 12; max-width: 92vw; padding: 7px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; }
+  #drawInfo:empty { display: none; }
+  #drawBar { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom) + 14px); z-index: 12; padding: 0 16px; pointer-events: none; }
+  #drawBar .inner { width: 100%; max-width: 440px; margin: 0 auto; pointer-events: auto; }
+  #drawBtn { width: 100%; padding: 14px 24px; border: 1px solid rgba(251,191,36,.5); border-radius: 14px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #fff; font-weight: 800; font-size: 18px; letter-spacing: .15em; text-transform: uppercase; }
+  #drawBtn:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; opacity: 1; letter-spacing: .02em; font-size: 14px; text-transform: none; font-weight: 600; }
+  #drawBar[hidden] { display: none; }
+</style>
 </head>
-<body>
+<body class="page-draw">
 <div class="wrap">
-  <main>
-    <h2 class="vtitle">Draw</h2>
-    <section class="drawn-box" id="drawWait">
-      <div class="reveal locked">
-        <span class="tap">Not drawn yet</span>
-        <span class="muted small">Who you got shows up here on <b id="drawWaitDate"></b>.</span>
-      </div>
-    </section>
-    <section class="drawn-box" id="drawnBox" hidden>
-      <h2>The draw is done</h2>
-      <button class="reveal" id="reveal" type="button">
-        <span class="tap" id="revealTap">Tap to see who you got</span>
-        <span class="name" id="revealName" hidden></span>
-        <span class="wishes" id="revealWishes" hidden></span>
-        <span class="muted small" id="revealHide" hidden>Tap to hide</span>
-      </button>
-      <p class="muted small verify" id="verify"></p>
-    </section>
-    <section class="drawn-box" id="cancelBox" hidden>
-      <h2>No draw this time</h2>
-      <p class="muted">Not enough people joined. At least 2 are needed.</p>
-    </section>
-  </main>
+  <main></main>
+  <div id="machine"></div>
+  <p id="drawInfo" role="status"></p>
+  <div id="drawBar">
+    <div class="inner"><button id="drawBtn" type="button" disabled>Loading...</button></div>
+  </div>
 
   <nav class="tabbar" aria-label="Main">
     <button type="button" data-tab="home">
@@ -59,85 +56,799 @@
     </button>
   </nav>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="common.js"></script>
 <script>
 (function () {
   if (!requireAuth()) return;
   setupTabbar('draw');
 
+  var MAX_BALLS = 60;
+  var container = $('machine');
+  var scene, camera, renderer, machineGroup, envMapTex;
+  var balls = [];
+  var nextBallNum = 1;
+  var activeDrawnBall = null;
+  var tubeCurve = null, ticketMesh = null, slotLedMesh = null, turbineBlades = null;
+  var confettiParticles = [];
+  var sphereGeo = null;
+  var zoomOnTicket = false;
   var revealed = false;
+  var busy = false;
+  var checkedReveal = false;
+  var pendingResult = null;
+  var threeOk = (typeof THREE !== 'undefined');
 
-  function renderDraw(s) {
-    var open = s.status === 'open';
-    var drawn = s.status === 'drawn';
-    $('drawWait').hidden = !open;
-    $('drawnBox').hidden = !drawn;
-    $('cancelBox').hidden = s.status !== 'cancelled';
-    $('drawWaitDate').textContent = fmtDate(s.drawAt);
-    if (drawn && s.verify) {
-      var v = s.verify;
-      $('verify').textContent = 'Checked: ' + v.givers + ' givers, ' + v.receivers + ' receivers, ' +
-        v.duplicates + ' duplicates, ' + v.selfPicks + ' self-picks.';
+  var CAM_HOME = null, LOOK_HOME = null, CAM_ZOOM = null, LOOK_ZOOM = null, camLook = null;
+
+  var STATE = { IDLE: 'IDLE', MIXING: 'MIXING', SUCTION: 'SUCTION', TRAVELING_TUBE: 'TRAVELING_TUBE', PRINTING: 'PRINTING' };
+  var currentState = STATE.IDLE;
+  var stateTimer = 0;
+  var ticketProgress = 0;
+
+  var BALL_COLORS = [
+    { hex: '#ef4444', name: 'CRIMSON RED' },
+    { hex: '#2563eb', name: 'ROYAL BLUE' },
+    { hex: '#10b981', name: 'EMERALD GREEN' },
+    { hex: '#f59e0b', name: 'AMBER GOLD' },
+    { hex: '#9333ea', name: 'VIOLET PURPLE' },
+    { hex: '#ec4899', name: 'MAGENTA PINK' },
+    { hex: '#06b6d4', name: 'OCEAN CYAN' },
+    { hex: '#f97316', name: 'SUNSET ORANGE' }
+  ];
+  function colorFor(n) { return BALL_COLORS[(n - 1) % BALL_COLORS.length]; }
+
+  var BOWL_CENTER, BOWL_RADIUS = 1.65, BALL_RADIUS = 0.23;
+
+  function viewSize() {
+    return { w: container.clientWidth || window.innerWidth, h: container.clientHeight || window.innerHeight };
+  }
+
+  function computeFraming() {
+    var sz = viewSize();
+    var aspect = sz.w / sz.h;
+    var k = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    var needW = 4.6, needH = 7.6;
+    var d = Math.max(needH / k, needW / (k * aspect));
+    LOOK_HOME.set(-0.6, 0.8, 0);
+    CAM_HOME.set(-0.6, 0.85, d);
+    var dz = Math.max(2.9 / 1.0, 1.9 / (k * aspect), 2.2 / k);
+    LOOK_ZOOM.set(0, -2.05, 1.4);
+    CAM_ZOOM.set(0, -1.9, 1.4 + dz);
+  }
+
+  function createStudioEnvMap() {
+    var canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 256;
+    var ctx = canvas.getContext('2d');
+    var grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.35, '#e2e8f0');
+    grad.addColorStop(0.55, '#cbd5e1');
+    grad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.fillRect(40, 25, 110, 45);
+    ctx.fillRect(280, 20, 140, 50);
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
+    ctx.fillRect(180, 95, 90, 30);
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    return tex;
+  }
+
+  function createBallTexture(number, colorHex) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 512;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 184, 512, 144);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+    ctx.fillRect(0, 180, 512, 4);
+    ctx.fillRect(0, 328, 512, 4);
+    [128, 384].forEach(function (cx) {
+      ctx.beginPath();
+      ctx.arc(cx, 256, 82, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 84px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(number), cx, 260);
+    });
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function fitText(ctx, text, maxW, font, startPx, minPx) {
+    var px = startPx;
+    do {
+      ctx.font = font.replace('{px}', px);
+      if (ctx.measureText(text).width <= maxW) return;
+      px -= 2;
+    } while (px >= minPx);
+    ctx.font = font.replace('{px}', minPx);
+    var t = text;
+    while (t.length > 1 && ctx.measureText(t + '...').width > maxW) t = t.slice(0, -1);
+    return t + '...';
+  }
+
+  function createReceiptTexture(res) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 700;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fcfcfd';
+    ctx.fillRect(0, 0, 512, 700);
+
+    ctx.fillStyle = '#cbd5e1';
+    for (var x = 8; x < 512; x += 16) {
+      ctx.beginPath();
+      ctx.arc(x, 0, 4, 0, Math.PI);
+      ctx.fill();
     }
+
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(22, 24, 468, 652);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px "Space Mono", monospace';
+    ctx.fillText('OFFICIAL DRAW TICKET', 256, 70);
+    ctx.font = 'bold 20px "Space Mono", monospace';
+    ctx.fillStyle = '#475569';
+    ctx.fillText('MONITO MONITA', 256, 104);
+
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(40, 126);
+    ctx.lineTo(472, 126);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    var col = colorFor(res.number);
+    ctx.beginPath();
+    ctx.arc(256, 205, 52, 0, Math.PI * 2);
+    ctx.fillStyle = col.hex;
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#0f172a';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(256, 205, 30, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 34px Inter, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(res.number), 256, 208);
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.font = 'bold 22px "Space Mono", monospace';
+    ctx.fillStyle = '#475569';
+    ctx.fillText('YOU GOT', 256, 300);
+
+    var nameText = String(res.name);
+    var cut = fitText(ctx, nameText, 410, '800 {px}px Inter, sans-serif', 64, 26);
+    ctx.fillStyle = col.hex === '#f59e0b' || col.hex === '#06b6d4' || col.hex === '#10b981' ? '#0f172a' : col.hex;
+    ctx.fillText(cut || nameText, 256, 358);
+
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(40, 386);
+    ctx.lineTo(472, 386);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    var wishes = res.wishes || [];
+    if (wishes.length) {
+      ctx.font = 'bold 18px "Space Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('THEIR WISH LIST', 256, 418);
+      ctx.fillStyle = '#0f172a';
+      wishes.slice(0, 3).forEach(function (w, i) {
+        var line = (i + 1) + '. ' + w;
+        var c2 = fitText(ctx, line, 420, '{px}px "Space Mono", monospace', 20, 12);
+        ctx.fillText(c2 || line, 256, 452 + i * 30);
+      });
+    }
+
+    ctx.fillStyle = '#0f172a';
+    var seed = res.number * 17 + String(res.name).length;
+    for (var bx = 72; bx < 440; bx += 9) {
+      var w = ((bx + seed) % 3 === 0) ? 5 : 2;
+      ctx.fillRect(bx, 566, w, 54);
+    }
+    var now = new Date();
+    var dateStr = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
+    ctx.font = '16px "Space Mono", monospace';
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('BALL #' + String(res.number).padStart(2, '0') + '  ' + dateStr, 256, 648);
+
+    var texture = new THREE.CanvasTexture(canvas);
+    texture.anisotropy = 4;
+    return texture;
   }
 
-  function hideResult() {
-    revealed = false;
-    $('revealName').textContent = '';
-    $('revealName').hidden = true;
-    $('revealWishes').textContent = '';
-    $('revealWishes').hidden = true;
-    $('revealHide').hidden = true;
-    $('revealTap').textContent = 'Tap to see who you got';
-    $('reveal').classList.remove('shown');
+  function createCurvedTicketGeometry() {
+    var geo = new THREE.PlaneGeometry(1.18, 1.56, 12, 24);
+    geo.translate(0, -0.78, 0);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var y = pos.getY(i);
+      var t = Math.abs(y) / 1.56;
+      pos.setZ(i, Math.sin(t * Math.PI * 0.65) * 0.28 + t * 0.38);
+    }
+    geo.computeVertexNormals();
+    return geo;
   }
 
-  async function toggleReveal() {
-    if (revealed) { hideResult(); return; }
-    $('reveal').disabled = true;
-    try {
-      var r = await run('api_result', session.u, session.t);
-      if (!r.ok) {
-        if (r.auth) { leaveLocal('Please log in again.'); return; }
-        $('revealTap').textContent = r.error;
+  function init3D() {
+    BOWL_CENTER = new THREE.Vector3(0, 1.35, 0);
+    CAM_HOME = new THREE.Vector3(); LOOK_HOME = new THREE.Vector3();
+    CAM_ZOOM = new THREE.Vector3(); LOOK_ZOOM = new THREE.Vector3();
+    camLook = new THREE.Vector3();
+
+    scene = new THREE.Scene();
+    envMapTex = createStudioEnvMap();
+    scene.environment = envMapTex;
+
+    var sz = viewSize();
+    camera = new THREE.PerspectiveCamera(40, sz.w / sz.h, 0.1, 100);
+    computeFraming();
+    camera.position.copy(CAM_HOME);
+    camLook.copy(LOOK_HOME);
+    camera.lookAt(camLook);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(sz.w, sz.h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.75));
+    var keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(4.5, 7.5, 8.5);
+    scene.add(keyLight);
+    var rimLight = new THREE.DirectionalLight(0x38bdf8, 0.75);
+    rimLight.position.set(-5.5, 4.0, -4.5);
+    scene.add(rimLight);
+    var warmAccent = new THREE.PointLight(0xf59e0b, 0.95, 14);
+    warmAccent.position.set(0, -0.3, 2.2);
+    scene.add(warmAccent);
+
+    machineGroup = new THREE.Group();
+    scene.add(machineGroup);
+    sphereGeo = new THREE.SphereGeometry(BALL_RADIUS, 28, 20);
+
+    buildMachineGeometry(envMapTex);
+    window.addEventListener('resize', onWindowResize);
+  }
+
+  function buildMachineGeometry(envMap) {
+    var darkMetalMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.05, roughness: 0.55 });
+    var brushedSteelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.35, roughness: 0.35, envMap: envMap });
+    var goldAccentMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.82, roughness: 0.2, envMap: envMap });
+    var slotCavityMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+    var acrylicGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbae6fd, metalness: 0.05, roughness: 0.06, transparent: true, opacity: 0.34,
+      reflectivity: 0.95, clearcoat: 1.0, clearcoatRoughness: 0.05, envMap: envMap,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+
+    var pedestalBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.25, 2.15), darkMetalMat);
+    pedestalBody.position.set(0, -1.12, 0);
+    machineGroup.add(pedestalBody);
+
+    var pedestalFoot = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.2, 2.3), brushedSteelMat);
+    pedestalFoot.position.set(0, -2.15, 0);
+    machineGroup.add(pedestalFoot);
+
+    var bowlSeatRing = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.12, 0.26, 36), brushedSteelMat);
+    bowlSeatRing.position.set(0, -0.08, 0);
+    machineGroup.add(bowlSeatRing);
+
+    var blowerNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 0.22, 32), brushedSteelMat);
+    blowerNozzle.position.set(0, -0.02, 0);
+    machineGroup.add(blowerNozzle);
+
+    var blowerRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.04, 16, 32), goldAccentMat);
+    blowerRing.rotation.x = Math.PI / 2;
+    blowerRing.position.set(0, 0.08, 0);
+    machineGroup.add(blowerRing);
+
+    turbineBlades = new THREE.Group();
+    turbineBlades.position.set(0, 0.05, 0);
+    var bladeGeo = new THREE.BoxGeometry(0.92, 0.03, 0.12);
+    for (var b = 0; b < 4; b++) {
+      var blade = new THREE.Mesh(bladeGeo, goldAccentMat);
+      blade.rotation.y = (b * Math.PI) / 4;
+      blade.rotation.z = 0.25;
+      turbineBlades.add(blade);
+    }
+    machineGroup.add(turbineBlades);
+
+    var slotCavity = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.04), slotCavityMat);
+    slotCavity.position.set(0, -1.02, 1.095);
+    machineGroup.add(slotCavity);
+
+    var ledMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.4 });
+    slotLedMesh = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), ledMat);
+    slotLedMesh.position.set(0.95, -0.85, 1.08);
+    machineGroup.add(slotLedMesh);
+
+    ticketMesh = new THREE.Mesh(
+      createCurvedTicketGeometry(),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.02, side: THREE.DoubleSide })
+    );
+    ticketMesh.position.set(0, -1.02, 1.11);
+    ticketMesh.scale.set(1, 0.01, 1);
+    ticketMesh.visible = false;
+    machineGroup.add(ticketMesh);
+
+    var topCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.24, 32), brushedSteelMat);
+    topCollar.position.set(0, BOWL_CENTER.y + BOWL_RADIUS - 0.02, 0);
+    machineGroup.add(topCollar);
+
+    var topCollarTrim = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.035, 16, 32), goldAccentMat);
+    topCollarTrim.rotation.x = Math.PI / 2;
+    topCollarTrim.position.set(0, BOWL_CENTER.y + BOWL_RADIUS + 0.08, 0);
+    machineGroup.add(topCollarTrim);
+
+    var intakeY = BOWL_CENTER.y + BOWL_RADIUS - 0.16;
+    tubeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, intakeY, 0),
+      new THREE.Vector3(0, BOWL_CENTER.y + BOWL_RADIUS + 0.65, 0),
+      new THREE.Vector3(-0.3, BOWL_CENTER.y + BOWL_RADIUS + 0.74, 0),
+      new THREE.Vector3(-1.95, BOWL_CENTER.y + BOWL_RADIUS + 0.74, 0),
+      new THREE.Vector3(-2.16, BOWL_CENTER.y + BOWL_RADIUS + 0.50, 0),
+      new THREE.Vector3(-2.16, -0.82, 0),
+      new THREE.Vector3(-1.95, -1.02, 0),
+      new THREE.Vector3(-1.15, -1.02, 0)
+    ], false, 'catmullrom', 0.18);
+
+    machineGroup.add(new THREE.Mesh(new THREE.TubeGeometry(tubeCurve, 64, 0.29, 24, false), acrylicGlassMat));
+
+    var intakeFunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.24, 32, 1, true), acrylicGlassMat);
+    intakeFunnel.position.set(0, intakeY + 0.04, 0);
+    machineGroup.add(intakeFunnel);
+
+    var sideFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.22, 32), brushedSteelMat);
+    sideFlange.rotation.z = Math.PI / 2;
+    sideFlange.position.set(-1.18, -1.02, 0);
+    machineGroup.add(sideFlange);
+
+    var sideFlangeRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 16, 32), goldAccentMat);
+    sideFlangeRing.rotation.y = Math.PI / 2;
+    sideFlangeRing.position.set(-1.28, -1.02, 0);
+    machineGroup.add(sideFlangeRing);
+
+    var bowlMesh = new THREE.Mesh(new THREE.SphereGeometry(BOWL_RADIUS, 48, 36), acrylicGlassMat);
+    bowlMesh.position.copy(BOWL_CENTER);
+    machineGroup.add(bowlMesh);
+
+    var bowlSeam = new THREE.Mesh(new THREE.TorusGeometry(BOWL_RADIUS + 0.005, 0.012, 12, 64), acrylicGlassMat);
+    bowlSeam.rotation.x = Math.PI / 2;
+    bowlSeam.position.copy(BOWL_CENTER);
+    machineGroup.add(bowlSeam);
+  }
+
+  /* One ball per person who joined. Ball number = position in the join list. */
+  function addBall(num) {
+    var colorObj = colorFor(num);
+    var mat = new THREE.MeshStandardMaterial({
+      map: createBallTexture(num, colorObj.hex), roughness: 0.16, metalness: 0.08, envMap: envMapTex
+    });
+    var mesh = new THREE.Mesh(sphereGeo, mat);
+    var maxSpawnR = BOWL_RADIUS - BALL_RADIUS - 0.28;
+    var theta = Math.random() * 2.0 * Math.PI;
+    var phi = Math.acos(2.0 * Math.random() - 1.0);
+    var r = Math.cbrt(Math.random()) * maxSpawnR;
+    mesh.position.set(
+      BOWL_CENTER.x + r * Math.sin(phi) * Math.cos(theta),
+      BOWL_CENTER.y + r * Math.cos(phi),
+      BOWL_CENTER.z + r * Math.sin(phi) * Math.sin(theta)
+    );
+    mesh.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+    machineGroup.add(mesh);
+    balls.push({
+      number: num, color: colorObj, mesh: mesh,
+      chaosSeed: Math.random() * 1000,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.16),
+      tubeT: 0
+    });
+  }
+
+  function syncBalls(n) {
+    if (!threeOk || !machineGroup) return;
+    n = Math.min(MAX_BALLS, Math.max(0, n | 0));
+    while (nextBallNum <= n) { addBall(nextBallNum); nextBallNum++; }
+  }
+
+  function removeBallByNumber(num) {
+    for (var i = 0; i < balls.length; i++) {
+      if (balls[i].number === num) {
+        machineGroup.remove(balls[i].mesh);
+        balls.splice(i, 1);
         return;
       }
-      revealed = true;
-      $('revealTap').textContent = 'You got';
-      $('revealName').textContent = r.receiver;
-      $('revealName').hidden = false;
-      var wl = $('revealWishes');
-      wl.textContent = '';
-      var items = r.wishes || [];
-      if (items.length) {
-        var wt = document.createElement('span');
-        wt.className = 'wl-title';
-        wt.textContent = 'Their wish list';
-        wl.appendChild(wt);
-        items.forEach(function (w, i) {
-          var sp = document.createElement('span');
-          sp.className = 'wl-item';
-          sp.textContent = (i + 1) + '. ' + w;
-          wl.appendChild(sp);
-        });
-        wl.hidden = false;
-      } else {
-        wl.hidden = true;
-      }
-      $('revealHide').hidden = false;
-      $('reveal').classList.remove('shown');
-      void $('reveal').offsetWidth;
-      $('reveal').classList.add('shown');
-    } catch (e) {
-      $('revealTap').textContent = 'Cannot reach the server. Tap to try again.';
-    } finally {
-      $('reveal').disabled = false;
     }
   }
 
-  $('reveal').addEventListener('click', toggleReveal);
+  function spawnConfettiBurst(originPos, highlightHex) {
+    var colors = [highlightHex, '#fbbf24', '#38bdf8', '#ffffff', '#10b981'];
+    var geo = new THREE.PlaneGeometry(0.09, 0.05);
+    for (var i = 0; i < 65; i++) {
+      var mat = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], metalness: 0.6, roughness: 0.25, side: THREE.DoubleSide });
+      var mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(originPos);
+      mesh.position.x += (Math.random() - 0.5) * 0.8;
+      var angle = Math.random() * Math.PI * 2;
+      var speed = 0.04 + Math.random() * 0.09;
+      confettiParticles.push({
+        mesh: mesh,
+        vel: new THREE.Vector3(Math.cos(angle) * speed, 0.08 + Math.random() * 0.12, 0.05 + Math.random() * 0.1),
+        rotSpeed: new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3),
+        life: 2.2
+      });
+      machineGroup.add(mesh);
+    }
+  }
 
-  if (state) renderDraw(state);
+  function updateConfetti(dt) {
+    for (var i = confettiParticles.length - 1; i >= 0; i--) {
+      var p = confettiParticles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        machineGroup.remove(p.mesh);
+        p.mesh.material.dispose();
+        confettiParticles.splice(i, 1);
+        continue;
+      }
+      p.vel.y -= 0.18 * dt;
+      p.vel.x *= 0.99;
+      p.mesh.position.add(p.vel);
+      p.mesh.rotation.x += p.rotSpeed.x;
+      p.mesh.rotation.y += p.rotSpeed.y;
+      p.mesh.rotation.z += p.rotSpeed.z;
+    }
+  }
+
+  function updateBallsPhysics(turboBoost) {
+    var maxDist = BOWL_RADIUS - BALL_RADIUS - 0.03;
+    var intensity = turboBoost ? 1.55 : 1.0;
+    var maxSpeed = turboBoost ? 0.27 : 0.21;
+    var timeNow = performance.now() * 0.001;
+
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i];
+      var relPos = b.mesh.position.clone().sub(BOWL_CENTER);
+      var radialXZ = Math.hypot(relPos.x, relPos.z);
+
+      var jetPulse = Math.sin(timeNow * 7.3 + b.chaosSeed) * Math.cos(timeNow * 4.1 + i);
+      if (relPos.y < 0.35 && radialXZ < 1.15) {
+        b.vel.y += (0.018 + Math.abs(jetPulse) * 0.024) * intensity;
+        b.vel.x += (Math.random() - 0.5) * 0.035 * intensity;
+        b.vel.z += (Math.random() - 0.5) * 0.035 * intensity;
+      }
+
+      b.vel.x += (Math.random() - 0.5) * 0.036 * intensity;
+      b.vel.y += ((Math.random() - 0.49) * 0.034 - 0.0065) * intensity;
+      b.vel.z += (Math.random() - 0.5) * 0.036 * intensity;
+
+      if (Math.random() < 0.14) {
+        var theta = Math.random() * Math.PI * 2;
+        var phi = Math.acos(2 * Math.random() - 1);
+        var gust = (0.06 + Math.random() * 0.08) * intensity;
+        b.vel.x += Math.sin(phi) * Math.cos(theta) * gust;
+        b.vel.y += Math.cos(phi) * gust;
+        b.vel.z += Math.sin(phi) * Math.sin(theta) * gust;
+      }
+
+      b.vel.clampLength(0.04, maxSpeed);
+      b.mesh.position.add(b.vel);
+
+      b.mesh.rotation.x += b.vel.z * 3.8 + (Math.random() - 0.5) * 0.12;
+      b.mesh.rotation.y += b.vel.x * 3.8 + (Math.random() - 0.5) * 0.12;
+      b.mesh.rotation.z -= b.vel.y * 3.8 + (Math.random() - 0.5) * 0.12;
+
+      var offset = b.mesh.position.clone().sub(BOWL_CENTER);
+      if (offset.length() > maxDist) {
+        var normal = offset.normalize();
+        b.mesh.position.copy(BOWL_CENTER).addScaledVector(normal, maxDist);
+        var dot = b.vel.dot(normal);
+        b.vel.sub(normal.multiplyScalar(1.92 * dot));
+        b.vel.x += (Math.random() - 0.5) * 0.075;
+        b.vel.y += (Math.random() - 0.5) * 0.075;
+        b.vel.z += (Math.random() - 0.5) * 0.075;
+      }
+    }
+
+    var minSep = BALL_RADIUS * 2;
+    for (var a = 0; a < balls.length; a++) {
+      for (var c = a + 1; c < balls.length; c++) {
+        var b1 = balls[a];
+        var b2 = balls[c];
+        var diff = b1.mesh.position.clone().sub(b2.mesh.position);
+        var d = diff.length();
+        if (d > 0 && d < minSep) {
+          var nrm = diff.normalize();
+          var overlap = (minSep - d) * 0.55;
+          b1.mesh.position.addScaledVector(nrm, overlap);
+          b2.mesh.position.addScaledVector(nrm, -overlap);
+          var sepVel = b1.vel.clone().sub(b2.vel).dot(nrm);
+          if (sepVel < 0) {
+            var impulse = nrm.multiplyScalar(sepVel * 0.98);
+            b1.vel.sub(impulse);
+            b2.vel.add(impulse);
+          }
+        }
+      }
+    }
+  }
+
+  function startDraw(res) {
+    if (currentState !== STATE.IDLE) return;
+    pendingResult = res;
+    ticketMesh.visible = false;
+    ticketMesh.scale.set(1, 0.01, 1);
+    if (activeDrawnBall) {
+      machineGroup.remove(activeDrawnBall.mesh);
+      activeDrawnBall = null;
+    }
+    slotLedMesh.material.color.setHex(0xf59e0b);
+    slotLedMesh.material.emissive.setHex(0xf59e0b);
+    zoomOnTicket = false;
+    currentState = STATE.MIXING;
+    stateTimer = 0;
+  }
+
+  function updateDrawStateMachine(dt) {
+    if (turbineBlades) {
+      turbineBlades.rotation.y += dt * (currentState === STATE.MIXING ? 38 : 18);
+    }
+    updateConfetti(dt);
+
+    if (currentState === STATE.MIXING) {
+      stateTimer += dt;
+      updateBallsPhysics(true);
+
+      if (stateTimer >= 1.35 && balls.length) {
+        var pick = -1;
+        for (var i = 0; i < balls.length; i++) {
+          if (balls[i].number === pendingResult.number) { pick = i; break; }
+        }
+        if (pick < 0) {
+          var intakeTarget = tubeCurve.getPointAt(0);
+          var bestDist = Infinity;
+          for (var j = 0; j < balls.length; j++) {
+            var dd = balls[j].mesh.position.distanceTo(intakeTarget);
+            if (dd < bestDist) { bestDist = dd; pick = j; }
+          }
+        }
+        activeDrawnBall = balls.splice(pick, 1)[0];
+        activeDrawnBall.tubeT = 0;
+        currentState = STATE.SUCTION;
+      }
+    } else if (currentState === STATE.SUCTION) {
+      updateBallsPhysics(true);
+      var intakeMouth = tubeCurve.getPointAt(0);
+      var toMouth = intakeMouth.clone().sub(activeDrawnBall.mesh.position);
+      var dist = toMouth.length();
+      if (dist > 0.08) {
+        activeDrawnBall.mesh.position.addScaledVector(toMouth.normalize(), Math.min(dist, dt * 4.6));
+        activeDrawnBall.mesh.rotation.x += 0.25;
+        activeDrawnBall.mesh.rotation.y += 0.3;
+      } else {
+        activeDrawnBall.mesh.position.copy(intakeMouth);
+        activeDrawnBall.tubeT = 0;
+        currentState = STATE.TRAVELING_TUBE;
+      }
+    } else if (currentState === STATE.TRAVELING_TUBE) {
+      updateBallsPhysics(false);
+      activeDrawnBall.tubeT += dt * 0.85;
+      if (activeDrawnBall.tubeT < 1) {
+        activeDrawnBall.mesh.position.copy(tubeCurve.getPointAt(activeDrawnBall.tubeT));
+        activeDrawnBall.mesh.rotation.z += 0.22;
+        activeDrawnBall.mesh.rotation.x += 0.14;
+      } else {
+        activeDrawnBall.mesh.visible = false;
+        ticketMesh.material.map = createReceiptTexture(pendingResult);
+        ticketMesh.material.needsUpdate = true;
+        ticketMesh.position.set(0, -1.02, 1.11);
+        ticketMesh.scale.set(1, 0.01, 1);
+        ticketMesh.visible = true;
+        ticketProgress = 0;
+        currentState = STATE.PRINTING;
+      }
+    } else if (currentState === STATE.PRINTING) {
+      updateBallsPhysics(false);
+      ticketProgress += dt * 0.35;
+      var clamped = Math.min(ticketProgress, 1);
+      var stepPulse = Math.floor(clamped * 16) / 16;
+      ticketMesh.scale.set(1, Math.max(0.02, clamped * 0.85 + stepPulse * 0.15), 1);
+
+      if (clamped >= 1) {
+        ticketMesh.scale.set(1, 1, 1);
+        zoomOnTicket = true;
+        currentState = STATE.IDLE;
+        revealed = true;
+        busy = false;
+        slotLedMesh.material.color.setHex(0x10b981);
+        slotLedMesh.material.emissive.setHex(0x10b981);
+        spawnConfettiBurst(new THREE.Vector3(0, -1.0, 1.35), activeDrawnBall.color.hex);
+        updateUI();
+      }
+    } else {
+      updateBallsPhysics(false);
+    }
+  }
+
+  function onWindowResize() {
+    if (!renderer) return;
+    var sz = viewSize();
+    camera.aspect = sz.w / sz.h;
+    camera.updateProjectionMatrix();
+    computeFraming();
+    renderer.setSize(sz.w, sz.h);
+  }
+
+  var lastTime = 0;
+  function animate(time) {
+    requestAnimationFrame(animate);
+    time = time || 0;
+    var dt = Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+    updateDrawStateMachine(dt);
+    camera.position.lerp(zoomOnTicket ? CAM_ZOOM : CAM_HOME, 0.05);
+    camLook.lerp(zoomOnTicket ? LOOK_ZOOM : LOOK_HOME, 0.06);
+    camera.lookAt(camLook);
+    renderer.render(scene, camera);
+  }
+
+  /* ---------- page logic ---------- */
+
+  function ballNumberFor(name) {
+    var users = (state && state.users) || [];
+    for (var i = 0; i < users.length; i++) {
+      if (users[i].n === name) return i + 1;
+    }
+    return balls.length ? balls[Math.floor(Math.random() * balls.length)].number : 1;
+  }
+
+  function buildResult(r) {
+    return { name: r.receiver, wishes: r.wishes || [], number: ballNumberFor(r.receiver) };
+  }
+
+  /* Already pulled before (e.g. after a refresh): show the printed ticket zoomed in right away. */
+  function showTicketInstant(res) {
+    removeBallByNumber(res.number);
+    ticketMesh.material.map = createReceiptTexture(res);
+    ticketMesh.material.needsUpdate = true;
+    ticketMesh.position.set(0, -1.02, 1.11);
+    ticketMesh.scale.set(1, 1, 1);
+    ticketMesh.visible = true;
+    slotLedMesh.material.color.setHex(0x10b981);
+    slotLedMesh.material.emissive.setHex(0x10b981);
+    zoomOnTicket = true;
+    camera.position.copy(CAM_ZOOM);
+    camLook.copy(LOOK_ZOOM);
+    revealed = true;
+    updateUI();
+  }
+
+  function updateUI() {
+    var s = state;
+    var btn = $('drawBtn');
+    var bar = $('drawBar');
+    var info = $('drawInfo');
+    if (!s) { btn.disabled = true; btn.textContent = 'Loading...'; return; }
+
+    if (s.status === 'cancelled') {
+      bar.hidden = true;
+      info.textContent = 'No draw this time. Not enough people joined.';
+      return;
+    }
+    if (revealed) {
+      bar.hidden = true;
+      info.textContent = '';
+      return;
+    }
+    bar.hidden = false;
+    if (s.status === 'open') {
+      info.textContent = (s.users ? s.users.length : 0) + ' balls in the machine, one for each person';
+      btn.disabled = true;
+      btn.textContent = 'Draw opens ' + fmtDate(s.drawAt).replace(' (Philippine time)', '');
+    } else {
+      info.textContent = busy ? '' : 'The draw is ready. Pull your ball!';
+      btn.disabled = busy || !checkedReveal;
+      btn.textContent = 'DRAW';
+    }
+  }
+
+  function renderDraw(s) {
+    if (!threeOk) return;
+    var n = s.users ? s.users.length : (s.joined || 0);
+    if (s.status === 'open') syncBalls(n);
+    else if (!revealed && currentState === STATE.IDLE && !nextBallNum) syncBalls(n);
+    else if (nextBallNum === 1) syncBalls(n);
+
+    if (s.status === 'drawn' && !checkedReveal) {
+      checkedReveal = true;
+      checkReveal();
+    }
+    updateUI();
+  }
+
+  async function checkReveal() {
+    try {
+      var r = await run('api_result', session.u, session.t);
+      if (r.ok && r.revealed) {
+        showTicketInstant(buildResult(r));
+        return;
+      }
+      if (!r.ok && r.auth) { leaveLocal('Please log in again.'); return; }
+      if (!r.ok) {
+        $('drawInfo').textContent = r.error || 'Could not check your draw.';
+        checkedReveal = false;
+        return;
+      }
+    } catch (e) {
+      checkedReveal = false;
+      $('drawInfo').textContent = 'Cannot reach the server. Retrying...';
+      return;
+    }
+    updateUI();
+  }
+
+  async function onDrawClick() {
+    if (busy || revealed || currentState !== STATE.IDLE || !state || state.status !== 'drawn') return;
+    busy = true;
+    updateUI();
+    try {
+      var r = await run('api_result', session.u, session.t, 'mark');
+      if (!r.ok) {
+        busy = false;
+        if (r.auth) { leaveLocal('Please log in again.'); return; }
+        $('drawInfo').textContent = r.error || 'Could not draw. Try again.';
+        updateUI();
+        return;
+      }
+      var res = buildResult(r);
+      $('drawBar').hidden = true;
+      $('drawInfo').textContent = '';
+      startDraw(res);
+    } catch (e) {
+      busy = false;
+      $('drawInfo').textContent = 'Cannot reach the server. Tap DRAW to try again.';
+      updateUI();
+    }
+  }
+
+  if (!threeOk) {
+    $('drawInfo').textContent = 'Could not load the 3D machine. Check your connection and reload.';
+    $('drawBtn').textContent = 'Unavailable';
+    return;
+  }
+
+  init3D();
+  $('drawBtn').addEventListener('click', onDrawClick);
+  animate();
+  if (state) { renderDraw(state); }
   startPing(renderDraw);
 })();
 </script>
