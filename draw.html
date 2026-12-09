@@ -19,8 +19,10 @@
   #drawInfo:empty { display: none; }
   #drawBar { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom) + 14px); z-index: 12; padding: 0 16px; pointer-events: none; }
   #drawBar .inner { width: 100%; max-width: 440px; margin: 0 auto; pointer-events: auto; }
-  #drawBtn { width: 100%; padding: 14px 24px; border: 1px solid rgba(251,191,36,.5); border-radius: 14px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #fff; font-weight: 800; font-size: 18px; letter-spacing: .15em; text-transform: uppercase; }
-  #drawBtn:disabled { background: var(--line); border-color: var(--line); color: var(--muted); cursor: not-allowed; opacity: 1; letter-spacing: .02em; font-size: 14px; text-transform: none; font-weight: 600; }
+  #drawBtn { width: 100%; height: 52px; padding: 0 24px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 16px; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent); transition: transform .12s ease, filter .12s ease, box-shadow .15s ease; }
+  #drawBtn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+  #drawBtn:active:not(:disabled) { transform: translateY(0) scale(.99); }
+  #drawBtn:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; opacity: 1; letter-spacing: .02em; font-size: 14px; text-transform: none; font-weight: 600; box-shadow: none; }
   #drawBar[hidden] { display: none; }
 </style>
 </head>
@@ -106,7 +108,7 @@
     return ch || '?';
   }
 
-  var BOWL_CENTER, BOWL_RADIUS = 1.65, BALL_RADIUS = 0.23;
+  var BOWL_CENTER, BOWL_RADIUS = 1.65, BALL_RADIUS = 0.184;
 
   function viewSize() {
     return { w: container.clientWidth || window.innerWidth, h: container.clientHeight || window.innerHeight };
@@ -209,11 +211,11 @@
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#000000';
     ctx.font = 'bold 30px "Space Mono", monospace';
-    ctx.fillText('OFFICIAL DRAW TICKET', 256, 70);
+    ctx.fillText('CABARON CHRISTMAS PARTY', 256, 70);
     ctx.font = 'bold 20px "Space Mono", monospace';
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#000000';
     ctx.fillText('MONITO MONITA', 256, 104);
 
     ctx.setLineDash([8, 6]);
@@ -244,7 +246,7 @@
     ctx.textBaseline = 'alphabetic';
 
     ctx.font = 'bold 22px "Space Mono", monospace';
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#000000';
     ctx.fillText('YOU GOT', 256, 300);
 
     var nameText = String(res.name);
@@ -264,9 +266,9 @@
     var wishes = res.wishes || [];
     if (wishes.length) {
       ctx.font = 'bold 18px "Space Mono", monospace';
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = '#000000';
       ctx.fillText('THEIR WISH LIST', 256, 418);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#000000';
       wishes.slice(0, 3).forEach(function (w, i) {
         var line = (i + 1) + '. ' + w;
         var c2 = fitText(ctx, line, 420, '{px}px "Space Mono", monospace', 20, 12);
@@ -283,7 +285,7 @@
     var now = new Date();
     var dateStr = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
     ctx.font = '16px "Space Mono", monospace';
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#000000';
     ctx.fillText('BALL ' + (res.letter || String(res.name).charAt(0).toUpperCase()) + '  ' + dateStr, 256, 648);
 
     var texture = new THREE.CanvasTexture(canvas);
