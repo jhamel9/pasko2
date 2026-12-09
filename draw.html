@@ -77,6 +77,8 @@
   var busy = false;
   var checkedReveal = false;
   var pendingResult = null;
+  var ledMesh = null, ledCanvas = null, ledCtx = null, ledTex = null, ledKey = '';
+  var alreadyDrawn = false, savedRes = null, revealKnown = true;
   var threeOk = (typeof THREE !== 'undefined');
 
   var CAM_HOME = null, LOOK_HOME = null, CAM_ZOOM = null, LOOK_ZOOM = null, camLook = null;
@@ -97,6 +99,12 @@
     { hex: '#f97316', name: 'SUNSET ORANGE' }
   ];
   function colorFor(n) { return BALL_COLORS[(n - 1) % BALL_COLORS.length]; }
+  function initialFor(num) {
+    var users = (state && state.users) || [];
+    var u = users[num - 1];
+    var ch = u && u.n ? String(u.n).charAt(0).toUpperCase() : '?';
+    return ch || '?';
+  }
 
   var BOWL_CENTER, BOWL_RADIUS = 1.65, BALL_RADIUS = 0.23;
 
@@ -138,7 +146,7 @@
     return tex;
   }
 
-  function createBallTexture(number, colorHex) {
+  function createBallTexture(label, colorHex) {
     var canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 512;
     var ctx = canvas.getContext('2d');
@@ -158,10 +166,10 @@
       ctx.strokeStyle = '#0f172a';
       ctx.stroke();
       ctx.fillStyle = '#0f172a';
-      ctx.font = '800 84px Inter, sans-serif';
+      ctx.font = '800 130px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(number), cx, 260);
+      ctx.fillText(String(label), cx, 270);
     });
     var tex = new THREE.CanvasTexture(canvas);
     tex.anisotropy = 4;
@@ -232,7 +240,7 @@
     ctx.fillStyle = '#0f172a';
     ctx.font = '800 34px Inter, sans-serif';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(res.number), 256, 208);
+    ctx.fillText(res.letter || String(res.name).charAt(0).toUpperCase(), 256, 208);
     ctx.textBaseline = 'alphabetic';
 
     ctx.font = 'bold 22px "Space Mono", monospace';
@@ -276,7 +284,7 @@
     var dateStr = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
     ctx.font = '16px "Space Mono", monospace';
     ctx.fillStyle = '#64748b';
-    ctx.fillText('BALL #' + String(res.number).padStart(2, '0') + '  ' + dateStr, 256, 648);
+    ctx.fillText('BALL ' + (res.letter || String(res.name).charAt(0).toUpperCase()) + '  ' + dateStr, 256, 648);
 
     var texture = new THREE.CanvasTexture(canvas);
     texture.anisotropy = 4;
@@ -391,6 +399,21 @@
     slotLedMesh.position.set(0.95, -0.85, 1.08);
     machineGroup.add(slotLedMesh);
 
+    ledCanvas = document.createElement('canvas');
+    ledCanvas.width = 512; ledCanvas.height = 192;
+    ledCtx = ledCanvas.getContext('2d');
+    ledTex = new THREE.CanvasTexture(ledCanvas);
+    var ledBezel = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.56, 0.04), slotCavityMat);
+    ledBezel.position.set(0, -0.55, 1.085);
+    machineGroup.add(ledBezel);
+    ledMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 0.46),
+      new THREE.MeshBasicMaterial({ map: ledTex, toneMapped: false })
+    );
+    ledMesh.position.set(0, -0.55, 1.108);
+    machineGroup.add(ledMesh);
+    updateLed();
+
     ticketMesh = new THREE.Mesh(
       createCurvedTicketGeometry(),
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.02, side: THREE.DoubleSide })
@@ -451,7 +474,7 @@
   function addBall(num) {
     var colorObj = colorFor(num);
     var mat = new THREE.MeshStandardMaterial({
-      map: createBallTexture(num, colorObj.hex), roughness: 0.16, metalness: 0.08, envMap: envMapTex
+      map: createBallTexture(initialFor(num), colorObj.hex), roughness: 0.16, metalness: 0.08, envMap: envMapTex
     });
     var mesh = new THREE.Mesh(sphereGeo, mat);
     var maxSpawnR = BOWL_RADIUS - BALL_RADIUS - 0.28;
@@ -617,6 +640,26 @@
     stateTimer = 0;
   }
 
+  function startPrintOnly(res) {
+    if (currentState !== STATE.IDLE) return;
+    pendingResult = res;
+    busy = true;
+    if (activeDrawnBall) {
+      machineGroup.remove(activeDrawnBall.mesh);
+      activeDrawnBall = null;
+    }
+    slotLedMesh.material.color.setHex(0xf59e0b);
+    slotLedMesh.material.emissive.setHex(0xf59e0b);
+    zoomOnTicket = false;
+    ticketMesh.material.map = createReceiptTexture(res);
+    ticketMesh.material.needsUpdate = true;
+    ticketMesh.position.set(0, -1.02, 1.11);
+    ticketMesh.scale.set(1, 0.01, 1);
+    ticketMesh.visible = true;
+    ticketProgress = 0;
+    currentState = STATE.PRINTING;
+  }
+
   function updateDrawStateMachine(dt) {
     if (turbineBlades) {
       turbineBlades.rotation.y += dt * (currentState === STATE.MIXING ? 38 : 18);
@@ -627,7 +670,7 @@
       stateTimer += dt;
       updateBallsPhysics(true);
 
-      if (stateTimer >= 1.35 && balls.length) {
+      if (stateTimer >= 1.35 && balls.length && pendingResult) {
         var pick = -1;
         for (var i = 0; i < balls.length; i++) {
           if (balls[i].number === pendingResult.number) { pick = i; break; }
@@ -690,12 +733,47 @@
         busy = false;
         slotLedMesh.material.color.setHex(0x10b981);
         slotLedMesh.material.emissive.setHex(0x10b981);
-        spawnConfettiBurst(new THREE.Vector3(0, -1.0, 1.35), activeDrawnBall.color.hex);
+        spawnConfettiBurst(new THREE.Vector3(0, -1.0, 1.35), colorFor(pendingResult.number).hex);
         updateUI();
       }
     } else {
       updateBallsPhysics(false);
     }
+  }
+
+  function ledStatus() {
+    if (currentState === STATE.PRINTING) return { t: 'PRINTING', c: '#fbbf24' };
+    if (currentState !== STATE.IDLE) return { t: 'MIXING', c: '#38bdf8' };
+    if (!state) return { t: 'WAITING', c: '#94a3b8' };
+    if (state.status === 'cancelled') return { t: 'NO DRAW', c: '#ef4444' };
+    if (revealed) return { t: 'DONE', c: '#10b981' };
+    if (busy) return { t: 'MIXING', c: '#38bdf8' };
+    if (state.status === 'open') return { t: 'WAITING', c: '#94a3b8' };
+    return { t: 'READY', c: '#10b981' };
+  }
+
+  function updateLed() {
+    if (!ledCtx) return;
+    var st = ledStatus();
+    var line2 = 'BALLS ' + balls.length;
+    var key = st.t + '|' + line2 + '|' + st.c;
+    if (key === ledKey) return;
+    ledKey = key;
+    ledCtx.fillStyle = '#05080a';
+    ledCtx.fillRect(0, 0, 512, 192);
+    ledCtx.textAlign = 'center';
+    ledCtx.textBaseline = 'middle';
+    ledCtx.shadowColor = st.c;
+    ledCtx.shadowBlur = 14;
+    ledCtx.fillStyle = st.c;
+    ledCtx.font = 'bold 66px "Space Mono", monospace';
+    ledCtx.fillText(st.t, 256, 70);
+    ledCtx.font = 'bold 44px "Space Mono", monospace';
+    ledCtx.globalAlpha = 0.75;
+    ledCtx.fillText(line2, 256, 142);
+    ledCtx.globalAlpha = 1;
+    ledCtx.shadowBlur = 0;
+    ledTex.needsUpdate = true;
   }
 
   function onWindowResize() {
@@ -714,6 +792,7 @@
     var dt = Math.min((time - lastTime) / 1000, 0.05);
     lastTime = time;
     updateDrawStateMachine(dt);
+    updateLed();
     camera.position.lerp(zoomOnTicket ? CAM_ZOOM : CAM_HOME, 0.05);
     camLook.lerp(zoomOnTicket ? LOOK_ZOOM : LOOK_HOME, 0.06);
     camera.lookAt(camLook);
@@ -731,7 +810,12 @@
   }
 
   function buildResult(r) {
-    return { name: r.receiver, wishes: r.wishes || [], number: ballNumberFor(r.receiver) };
+    return {
+      name: r.receiver,
+      wishes: r.wishes || [],
+      number: ballNumberFor(r.receiver),
+      letter: String(r.receiver || '?').charAt(0).toUpperCase()
+    };
   }
 
   /* Already pulled before (e.g. after a refresh): show the printed ticket zoomed in right away. */
@@ -758,25 +842,17 @@
     var info = $('drawInfo');
     if (!s) { btn.disabled = true; btn.textContent = 'Loading...'; return; }
 
-    if (s.status === 'cancelled') {
+    if (s.status === 'cancelled' || revealed || currentState !== STATE.IDLE) {
       bar.hidden = true;
-      info.textContent = 'No draw this time. Not enough people joined.';
-      return;
-    }
-    if (revealed) {
-      bar.hidden = true;
-      info.textContent = '';
       return;
     }
     bar.hidden = false;
     if (s.status === 'open') {
-      info.textContent = (s.users ? s.users.length : 0) + ' balls in the machine, one for each person';
       btn.disabled = true;
       btn.textContent = 'Draw opens ' + fmtDate(s.drawAt).replace(' (Philippine time)', '');
     } else {
-      info.textContent = busy ? '' : 'The draw is ready. Pull your ball!';
-      btn.disabled = busy || !checkedReveal;
-      btn.textContent = 'DRAW';
+      btn.disabled = busy || !revealKnown;
+      btn.textContent = alreadyDrawn ? 'PRINT RESULT' : 'DRAW';
     }
   }
 
@@ -787,9 +863,10 @@
     else if (!revealed && currentState === STATE.IDLE && !nextBallNum) syncBalls(n);
     else if (nextBallNum === 1) syncBalls(n);
 
-    if (s.status === 'drawn' && !checkedReveal) {
-      checkedReveal = true;
-      checkReveal();
+    if (s.status === 'drawn' && s.mine && s.mine.revealed && !alreadyDrawn && !revealed && currentState === STATE.IDLE) {
+      alreadyDrawn = true;
+      savedRes = buildResult(s.mine);
+      removeBallByNumber(savedRes.number);
     }
     updateUI();
   }
@@ -798,7 +875,11 @@
     try {
       var r = await run('api_result', session.u, session.t);
       if (r.ok && r.revealed) {
-        showTicketInstant(buildResult(r));
+        savedRes = buildResult(r);
+        alreadyDrawn = true;
+        removeBallByNumber(savedRes.number);
+        $('drawInfo').textContent = '';
+        updateUI();
         return;
       }
       if (!r.ok && r.auth) { leaveLocal('Please log in again.'); return; }
@@ -816,24 +897,34 @@
   }
 
   async function onDrawClick() {
-    if (busy || revealed || currentState !== STATE.IDLE || !state || state.status !== 'drawn') return;
+    if (busy || revealed || !revealKnown || currentState !== STATE.IDLE || !state || state.status !== 'drawn') return;
+    if (alreadyDrawn && savedRes) {
+      $('drawBar').hidden = true;
+      $('drawInfo').textContent = '';
+      startPrintOnly(savedRes);
+      return;
+    }
     busy = true;
-    updateUI();
+    $('drawBar').hidden = true;
+    $('drawInfo').textContent = '';
+    startDraw(null);
     try {
       var r = await run('api_result', session.u, session.t, 'mark');
       if (!r.ok) {
         busy = false;
         if (r.auth) { leaveLocal('Please log in again.'); return; }
+        currentState = STATE.IDLE;
         $('drawInfo').textContent = r.error || 'Could not draw. Try again.';
         updateUI();
         return;
       }
       var res = buildResult(r);
-      $('drawBar').hidden = true;
-      $('drawInfo').textContent = '';
-      startDraw(res);
+      savedRes = res;
+      alreadyDrawn = true;
+      pendingResult = res;
     } catch (e) {
       busy = false;
+      currentState = STATE.IDLE;
       $('drawInfo').textContent = 'Cannot reach the server. Tap DRAW to try again.';
       updateUI();
     }
