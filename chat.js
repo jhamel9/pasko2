@@ -190,7 +190,7 @@
         col.appendChild(acts);
       }
       if (m.st) row.classList.add(m.st);
-      if (last) col.appendChild(el('small', 'chat-time', timeLabel(m.d)));
+      if (last && !(anonOn() && chatThread !== 'all')) col.appendChild(el('small', 'chat-time', timeLabel(m.d)));
       var status = statusFor(t, m, i, lastMine, lastSeen);
       if (status) col.appendChild(status);
       row.appendChild(col);
@@ -239,7 +239,7 @@
     var text = '';
     if (m.st === 'failed') text = 'Not sent. Tap to retry';
     else if (m.st === 'sending') { if (i === lastMine) text = 'Sending...'; }
-    else if (i === lastSeen) {
+    else if (i === lastSeen && !(anonOn() && chatThread !== 'all')) {
       text = 'Seen';
       if (chatThread === 'all') {
         var names = readers(t, m);

@@ -61,7 +61,12 @@
   }
   function renderPeople(s) {
     // Online first (you on top), then whoever was active most recently.
+    var hide = anonOn() && s.status === 'drawn';
     var users = s.users.slice().sort(function (a, b) {
+      if (hide) {
+        if (a.me !== b.me) return a.me ? -1 : 1;
+        return String(a.n).localeCompare(String(b.n));
+      }
       if (a.on !== b.on) return a.on ? -1 : 1;
       if (a.on) {
         if (a.me !== b.me) return a.me ? -1 : 1;
@@ -69,8 +74,8 @@
       }
       return (b.last || 0) - (a.last || 0);
     });
-    var labels = users.map(activeLabel);
-    var key = JSON.stringify([s.status, users.map(function (u) { return [u.n, u.g, u.on, u.me, u.done]; }), labels]);
+    var labels = users.map(function (u) { return hide ? '' : activeLabel(u); });
+    var key = JSON.stringify([s.status, hide, users.map(function (u) { return [u.n, u.g, hide ? false : u.on, u.me, u.done]; }), labels]);
     if (key === lastListKey) return;
     lastListKey = key;
     var ul = $('people');
@@ -83,7 +88,7 @@
       av.className = 'pav';
       av.textContent = String(u.n || '?').charAt(0).toUpperCase();
       var d = document.createElement('span');
-      d.className = 'dot' + (u.on ? ' on' : '');
+      d.className = 'dot' + (!hide && u.on ? ' on' : '');
       var n = document.createElement('span');
       n.textContent = u.n;
       av.appendChild(d); li.appendChild(av); li.appendChild(n);

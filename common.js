@@ -173,7 +173,7 @@ async function pingOnce(renderFn) {
   inflight = true;
   var t0 = Date.now();
   try {
-    var r = await run('api_ping', session.u, session.t);
+    var r = await run('api_ping', session.u, session.t, (window.anonToggleReady && !anonOn()) ? 'monito-anon' : '');
     var t1 = Date.now();
     if (!r.ok) {
       if (r.auth) { leaveLocal('Please log in again.'); return; }
@@ -254,6 +254,11 @@ function apiLogout() {
 })();
 
 var currentTab = '';
+/* Anonymous mode: always ON, unless testtool.js is present and switched OFF. */
+function anonOn() {
+  if (!window.anonToggleReady) return true;
+  try { return localStorage.getItem('mm_anon') !== '0'; } catch (e) { return true; }
+}
 
 function seenKey(t) { return 'mm_seen_' + t + '_' + (session && session.u ? String(session.u).toLowerCase() : ''); }
 function getSeen(t) { try { return Number(localStorage.getItem(seenKey(t))) || 0; } catch (e) { return 0; } }
@@ -277,7 +282,7 @@ function updateBadges() {
 
   // People: green when somebody other than me is online.
   var othersOnline = (state.users || []).some(function (u) { return u.on && !u.me; });
-  setBadge('people', othersOnline ? 'green' : '');
+  setBadge('people', othersOnline && !(anonOn() && state.status === 'drawn') ? 'green' : '');
   if (typeof renderChatHead === 'function') renderChatHead();
 
   // Album: red when someone else commented since I last looked.
