@@ -61,7 +61,7 @@
   }
   function renderPeople(s) {
     var labels = s.users.map(activeLabel);
-    var key = JSON.stringify([s.users.map(function (u) { return [u.n, u.g, u.on, u.me]; }), labels]);
+    var key = JSON.stringify([s.users.map(function (u) { return [u.n, u.g, u.on, u.me, u.done]; }), labels]);
     if (key === lastListKey) return;
     lastListKey = key;
     var ul = $('people');
@@ -84,6 +84,15 @@
       st.className = 'state';
       st.textContent = labels[i];
       li.appendChild(st);
+      if (s.status === 'drawn') {
+        var ck = document.createElement('span');
+        ck.className = 'drawn-check' + (u.done ? ' done' : '');
+        ck.textContent = u.done ? '\u2713' : '';
+        ck.title = u.done ? 'Done drawing' : 'Not drawn yet';
+        ck.setAttribute('role', 'img');
+        ck.setAttribute('aria-label', ck.title);
+        li.appendChild(ck);
+      }
       ul.appendChild(li);
     });
   }
