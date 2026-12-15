@@ -121,11 +121,15 @@ async function outboxFlush() {
         if (r && r.auth) { leaveLocal('Please log in again.'); return; }
         // Server rejected this action; drop it so it doesn't jam the queue.
         outboxRemove(e.id);
+        if (e.action === 'api_chatsend' && typeof onChatResult === 'function') onChatResult(e, r || { ok: false });
         progressed = true;
         continue;
       }
       outboxRemove(e.id);
       progressed = true;
+      if (e.action === 'api_chatsend' && typeof onChatResult === 'function') {
+        try { onChatResult(e, r); } catch (er) {}
+      }
       if (typeof outboxOnDone === 'function') {
         try { outboxOnDone(e, r); } catch (er) {}
       }
@@ -261,6 +265,12 @@ function setBadge(tab, kind) {
   b.className = 'nbadge' + (kind ? ' show ' + kind : '');
 }
 
+/** thread = 'give' or 'get': is there a message I have not opened yet? */
+function chatUnread(thread) {
+  if (!state) return false;
+  var last = Number({ give: state.chatGive, get: state.chatGet, all: state.chatAll }[thread]) || 0;
+  return last > getSeen('chat_' + thread);
+}
 function updateBadges() {
   if (!state || !session) return;
   var tab = currentTab;
@@ -268,6 +278,7 @@ function updateBadges() {
   // People: green when somebody other than me is online.
   var othersOnline = (state.users || []).some(function (u) { return u.on && !u.me; });
   setBadge('people', othersOnline ? 'green' : '');
+  if (typeof renderChatHead === 'function') renderChatHead();
 
   // Album: red when someone else commented since I last looked.
   var al = Number(state.albumLast) || 0;
@@ -321,6 +332,13 @@ function setupTabbar(activeTab) {
   document.body.appendChild(p);
 })();
 
+/* ---------- floating chat, on every logged in page ---------- */
+(function () {
+  if (!session) return;
+  var s = document.createElement('script');
+  s.src = 'chat.js';
+  document.head.appendChild(s);
+})();
 /* ---------- optional test tool (delete testtool.js to remove) ---------- */
 (function () {
   var s = document.createElement('script');

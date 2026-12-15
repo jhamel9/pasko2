@@ -60,15 +60,24 @@
     return 'Active ' + days + (days === 1 ? ' day ago' : ' days ago');
   }
   function renderPeople(s) {
-    var labels = s.users.map(activeLabel);
-    var key = JSON.stringify([s.users.map(function (u) { return [u.n, u.g, u.on, u.me, u.done]; }), labels]);
+    // Online first (you on top), then whoever was active most recently.
+    var users = s.users.slice().sort(function (a, b) {
+      if (a.on !== b.on) return a.on ? -1 : 1;
+      if (a.on) {
+        if (a.me !== b.me) return a.me ? -1 : 1;
+        return String(a.n).localeCompare(String(b.n));
+      }
+      return (b.last || 0) - (a.last || 0);
+    });
+    var labels = users.map(activeLabel);
+    var key = JSON.stringify([s.status, users.map(function (u) { return [u.n, u.g, u.on, u.me, u.done]; }), labels]);
     if (key === lastListKey) return;
     lastListKey = key;
     var ul = $('people');
     var ttl = document.querySelector('.vtitle');
     if (ttl) ttl.textContent = "Who's in (" + s.users.length + ")";
     ul.textContent = '';
-    s.users.forEach(function (u, i) {
+    users.forEach(function (u, i) {
       var li = document.createElement('li');
       var av = document.createElement('span');
       av.className = 'pav';

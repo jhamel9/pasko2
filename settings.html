@@ -277,7 +277,7 @@
   /* Keeps this device logged in under the new name. */
   function moveSession(newName) {
     var oldKey = String(session.u).toLowerCase();
-    var tabs = ['album', 'interact', 'draw'];
+    var tabs = ['album', 'interact', 'draw', 'chat_give', 'chat_get', 'chat_all'];
     var seen = tabs.map(getSeen);
     session = { u: newName, t: session.t };
     store.set(session);
